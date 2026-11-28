@@ -254,7 +254,7 @@ void StickerCell::mouseDoubleClickEvent(QMouseEvent *event) {
         return;
     }
 
-    // 2. 检查文件是否可读
+    // 检查文件是否可读
     QFileInfo fileInfo(m_filePath);
     if (!fileInfo.isReadable()) {
         qWarning() << "File is not readable:" << m_filePath;
@@ -262,17 +262,17 @@ void StickerCell::mouseDoubleClickEvent(QMouseEvent *event) {
         return;
     }
 
-    // 3. 获取剪贴板
+    // 获取剪贴板
     QClipboard *clipboard = QApplication::clipboard();
     if (!clipboard) {
         qWarning() << "Cannot get clipboard";
         return;
     }
 
-    // 4. 清理剪贴板内容（可选，防止冲突）
+    // 清理剪贴板内容（可选，防止冲突）
     clipboard->clear();
 
-    // 5. 创建MIME数据
+    // 创建MIME数据
     QMimeData *mimeData = new QMimeData();
 
     // 设置文件URL（支持文件拖拽/粘贴）
@@ -280,17 +280,12 @@ void StickerCell::mouseDoubleClickEvent(QMouseEvent *event) {
     urls.append(QUrl::fromLocalFile(m_filePath));
     mimeData->setUrls(urls);
     // 设置文本（作为备份）
-    mimeData->setText(m_filePath);
+    mimeData->setText(QDir::toNativeSeparators(m_filePath));
 
-    // 6. 设置剪贴板数据 - 使用QApplication::clipboard()而不是局部变量
+    // 设置剪贴板数据 - 使用QApplication::clipboard()而不是局部变量
     QApplication::clipboard()->setMimeData(mimeData);
 
-    // 7. 强制同步剪贴板（Windows可能需要）
-#ifdef Q_OS_WINDOWS
-    QApplication::processEvents(QEventLoop::ExcludeUserInputEvents);
-#endif
-
-    // 8. 验证复制是否成功
+    // 验证复制是否成功
     QTimer::singleShot(50, this, [this]() {
         const QMimeData *clipboardData = QApplication::clipboard()->mimeData();
         if (clipboardData && clipboardData->hasUrls()) {
@@ -306,7 +301,7 @@ void StickerCell::mouseDoubleClickEvent(QMouseEvent *event) {
         }
     });
 
-    // 9. 发射双击信号
+    // 发射双击信号
     emit doubleClicked(m_filePath);
 }
 

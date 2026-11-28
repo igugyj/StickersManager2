@@ -1,3 +1,9 @@
+# Changelog — v2.10.0 → v2.10.1 (2026.11.28)
+
+### Fixes
+
+- Double-clicking a sticker to copy it now writes a path with native Windows separators to the clipboard, so pasting into Explorer, a terminal, or a text field no longer yields a broken `/`-style path
+
 # Changelog — v2.9.0 → v2.10.0 (2026.10.26)
 
 ### Added
