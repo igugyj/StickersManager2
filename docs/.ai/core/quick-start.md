@@ -25,19 +25,22 @@ cmake .. -DQT_PATH=D:/Qt/6.10.1/mingw_64
 
 | 命令 | 功能 |
 |---|---|
-| `cmake --build . -- -j8` | 构建（windeployqt 自动部署 Qt DLL POST_BUILD） |
+| `cmake --build . -- -j8` | 构建（windeployqt 自动部署 Qt DLL 与 `--translations zh_CN`） |
+| `cmake --build . --target translations` | 只重新生成 `build/language/zh_CN.qm`（lrelease） |
+| `lupdate src -ts languages/zh_CN.ts -locations none` | 扫描源码更新翻译目录（之后补翻译） |
 | `cmake .. -DCONSOLE=ON` | 切控制台模式（WIN32_EXECUTABLE FALSE + LOG_TO_CONSOLE） |
 | `cmake ..`（改源码清单后） | 重新配置以纳入新 globbed 文件 |
 | `scripts/clean_release.py` | 清 release/ 构建残留（本地手工打包用） |
-| `iscc /DMyAppVersion=2.10.0 pkg.iss` | 本地打安装包（版本以 CHANGELOG 顶部为单源，`check_version.ps1` 校验一致性） |
+| `iscc /DMyAppVersion=2.10.1 pkg.iss` | 本地打安装包（版本以 CHANGELOG 顶部为单源，`check_version.ps1` 校验一致性） |
 
 ## 开发流程
 
 1. 改/加 `src/**/*.cpp/.h/.hpp`（新文件重跑 `cmake ..`）
 2. 加设置项 → `hardDefaults()` / `defaultSettings()` 单源 → getter → `EffectiveSettings` + `refreshEffectiveSettings()`
-3. 构建：`cmake --build . -- -j8`（exe 在 `build/StickersManager.exe`）
+3. 构建：`cmake --build . -- -j8`（exe 在 `build/StickersManager.exe`；翻译在 `build/language/`）
 4. 运行：首次启动无库会弹设置对话框，添加库后托盘常驻
 5. 热重载测试：改配置后托盘右键 Rescan（fullReload）；设置页 Save & Reload（applyChanges）
+6. 改 UI 文案：先改源码（`tr()` + i18n 绑定）→ `lupdate` → 翻译 `languages/zh_CN.ts` → 构建
 
 ## 调试技巧
 
@@ -46,6 +49,7 @@ cmake .. -DQT_PATH=D:/Qt/6.10.1/mingw_64
 - 托盘消息：worker 线程用 `notifyTray()`（QueuedConnection）
 - 热键调试：启动日志打 `Global input listener is running with N hotkeys`
 - 配置调试：看 `[EXE_DIR]/.stickersmanager/config.json`（mergeDefaults 仅内存归一化，不回写）
+- 语言调试：`settings.json` 的 `language` 设为 `""`（跟随系统）/ `"en"` / `"zh_CN"`，Save & Reload 后生效；`.qm` 缺失会回退英文并记 `Language file not found or invalid`
 
 ## 常见问题
 

@@ -31,17 +31,23 @@ jobs:
         shell: pwsh
         run: |
           $env:Path = "$env:QT_ROOT_DIR\bin;" + $env:Path
-          cmake -S . -B build -G "MinGW Makefiles" -DCMAKE_BUILD_TYPE=Release -DQT_PATH="$env:QT_ROOT_DIR"
+          cmake -S . -B build -G "MinGW Makefiles" -DCMAKE_BUILD_TYPE=Release -DQT_PATH="$env:QT_ROOT_DIR" -DSM_TESTS=ON
       - name: Build
         shell: pwsh
         run: |
           $env:Path = "$env:QT_ROOT_DIR\bin;" + $env:Path
           cmake --build build --parallel
+      - name: Run tests
+        shell: pwsh
+        run: |
+          $env:Path = "$env:QT_ROOT_DIR\bin;" + $env:Path
+          ctest --test-dir build --output-on-failure
       - name: Assemble Release directory
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Path build/Release | Out-Null
-          $keep = @('CMakeCache.txt', 'cmake_install.cmake', 'Makefile', 'CMakeFiles', 'Release')
+          # tests/tests_tmp/Testing 是测试基建产物，不进安装包/7z
+          $keep = @('CMakeCache.txt', 'cmake_install.cmake', 'Makefile', 'CMakeFiles', 'Release', 'tests', 'tests_tmp', 'Testing')
           Get-ChildItem build -Force | Where-Object { $_.Name -notin $keep } | Move-Item -Destination build/Release
       - name: Upload build output
         uses: actions/upload-artifact@v4
@@ -64,7 +70,10 @@ jobs:
           path: release
       - name: Add docs to payload
         shell: pwsh
-        run: Copy-Item README.md, LICENSE release/
+        run: |
+          Copy-Item README.md, LICENSE release/
+          New-Item -ItemType Directory -Path release/docs -Force | Out-Null
+          Copy-Item docs/README.zh.md release/docs/
       - name: Check & parse version
         id: version
         shell: pwsh

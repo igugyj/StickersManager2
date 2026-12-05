@@ -3,6 +3,7 @@
 #include <QScreen>
 #include <QMouseEvent>
 #include <QKeyEvent>
+#include <QEvent>
 #include <QImageReader>
 #include <QFile>
 #include <QFileInfo>
@@ -145,13 +146,13 @@ void ImagePreviewDialog::loadAndDisplayImage(const QString &filePath)
         QSize frameSize = reader.size();
         if (!frameSize.isValid())
         {
-            m_imageLabel->setText("Failed to load image");
+            m_imageLabel->setText(tr("Failed to load image"));
             return;
         }
 
         m_frameSize = frameSize;
         adjustDialogSize(frameSize);
-        m_imageLabel->setText("Loading...");
+        m_imageLabel->setText(tr("Loading..."));
 
         m_animWatcher = new QFutureWatcher<QByteArray>(this);
         connect(m_animWatcher, &QFutureWatcher<QByteArray>::finished, this, [this]()
@@ -161,7 +162,7 @@ void ImagePreviewDialog::loadAndDisplayImage(const QString &filePath)
             m_animWatcher->deleteLater();
             m_animWatcher = nullptr;
             if (data.isEmpty()) {
-                m_imageLabel->setText("Failed to load");
+                m_imageLabel->setText(tr("Failed to load"));
                 return;
             }
             auto *buffer = new QBuffer();
@@ -198,7 +199,7 @@ void ImagePreviewDialog::loadAndDisplayImage(const QString &filePath)
     if (m_originalPixmap.isNull())
     {
         qWarning() << "Failed to load image for preview:" << filePath;
-        m_imageLabel->setText("Failed to load image");
+        m_imageLabel->setText(tr("Failed to load image"));
         return;
     }
 
@@ -241,6 +242,17 @@ void ImagePreviewDialog::updateInfoPanel()
             .arg(fi.lastModified().toString(QLocale::system().dateFormat(QLocale::ShortFormat))));
 }
 
+void ImagePreviewDialog::changeEvent(QEvent *event)
+{
+    if (event->type() == QEvent::LanguageChange)
+    {
+        if (m_boundaryLabel && m_boundaryLabel->isVisible())
+            m_boundaryLabel->setText(m_boundaryIsFirst ? tr("First") : tr("Last"));
+        updateInfoPanel();
+    }
+    QDialog::changeEvent(event);
+}
+
 void ImagePreviewDialog::resizeEvent(QResizeEvent *event)
 {
     QDialog::resizeEvent(event);
@@ -271,7 +283,8 @@ void ImagePreviewDialog::updateNavigationButtons(const QPoint &mousePos)
 
     if ((leftZone && !canPrev) || (rightZone && !canNext))
     {
-        m_boundaryLabel->setText(leftZone ? "First" : "Last");
+        m_boundaryIsFirst = leftZone;
+        m_boundaryLabel->setText(leftZone ? tr("First") : tr("Last"));
         m_boundaryLabel->adjustSize();
         int x = (m_imageArea->width() - m_boundaryLabel->width()) / 2;
         int y = static_cast<int>(m_imageArea->height() * 0.1);

@@ -63,18 +63,24 @@ static QJsonObject defaultSettings() {
     s["checkForUpdatesOnStartup"] = true;
     s["startWithWindows"] = false;
     s["logLevel"] = QString(); // "" = 未设置，实际默认值按构建类型推导（log.cpp defaultLogLevel()）
+    s["language"] = QString(); // "" = 跟随系统；否则 "en"/"zh_CN"
     s["openSettingsHotkey"] = QString("Ctrl+I");
     s["openSettingsHotkeyEnabled"] = true;
     return s;
 }
 
 ConfigManager::ConfigManager(QObject *parent)
+    : ConfigManager(QString(), parent) {
+}
+
+ConfigManager::ConfigManager(const QString &configDir, QObject *parent)
     : QObject(parent) {
-    QString exeDir = QCoreApplication::applicationDirPath();
-    QDir configDir = QDir(exeDir + "/.stickersmanager");
-    QDir().mkpath(configDir.absolutePath());
-    m_configPath = configDir.absolutePath() + "/config.json";
-    m_settingsPath = configDir.absolutePath() + "/settings.json";
+    const QString dir = configDir.isEmpty()
+        ? QCoreApplication::applicationDirPath() + "/.stickersmanager"
+        : configDir;
+    QDir().mkpath(dir);
+    m_configPath = QDir(dir).absolutePath() + "/config.json";
+    m_settingsPath = QDir(dir).absolutePath() + "/settings.json";
 
     if (!loadConfig()) {
         qWarning() << "Using default configuration";
@@ -256,7 +262,7 @@ bool ConfigManager::addLibrary(const LibraryConfig &lib) {
             for (int j = 0; j < libs.size(); ++j) {
                 if (j == sameId) continue;
                 const QString other = QDir(libs[j].path).canonicalPath();
-                if (!other.isEmpty() && other == canonical)
+                if (!other.isEmpty() && other.compare(canonical, Qt::CaseInsensitive) == 0)
                     return false;
             }
         }
@@ -267,7 +273,8 @@ bool ConfigManager::addLibrary(const LibraryConfig &lib) {
 
     if (!canonical.isEmpty()) {
         for (const auto &existing : libs) {
-            if (!existing.path.isEmpty() && QDir(existing.path).canonicalPath() == canonical)
+            if (!existing.path.isEmpty()
+                && QDir(existing.path).canonicalPath().compare(canonical, Qt::CaseInsensitive) == 0)
                 return false;
         }
     }
@@ -389,6 +396,18 @@ void ConfigManager::setLogLevel(const QString &v) {
         m_settings.remove("logLevel"); // "Auto"：清除键，回到构建类型默认
     else
         m_settings["logLevel"] = v;
+}
+
+QString ConfigManager::getLanguage() const {
+    // "" = 跟随系统；由 LanguageManager 解析
+    return m_settings["language"].toString();
+}
+
+void ConfigManager::setLanguage(const QString &v) {
+    if (v.isEmpty())
+        m_settings.remove("language"); // 跟随系统：清除键
+    else
+        m_settings["language"] = v;
 }
 
 QString ConfigManager::getOpenSettingsHotkey() const {

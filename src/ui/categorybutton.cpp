@@ -13,11 +13,12 @@ CategoryButton::CategoryButton(const QString &categoryName,
                                QWidget *parent)
     : QPushButton(parent),
       m_categoryName(categoryName),
+      m_displayName(categoryName),
       m_buttonSize(buttonSize)
 {
     setFixedSize(buttonSize, buttonSize);
     setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
-    setToolTip(categoryName);
+    setToolTip(m_displayName);
     setContextMenuPolicy(Qt::CustomContextMenu);
 
     QColor bg = palette().color(QPalette::Button);
@@ -44,7 +45,7 @@ CategoryButton::CategoryButton(const QString &categoryName,
         .arg(hl.lighter(185).name()));
 
     // 名称标签（左下角覆盖）
-    m_nameLabel = new QLabel(m_categoryName, this);
+    m_nameLabel = new QLabel(m_displayName, this);
     m_nameLabel->setStyleSheet(kOverlayLabelStyle);
 
     // 数量标签（右下角覆盖）
@@ -56,8 +57,16 @@ CategoryButton::CategoryButton(const QString &categoryName,
 
 void CategoryButton::setStickerCount(int count)
 {
-    setToolTip(m_categoryName + QString(" (%1)").arg(count));
+    m_stickerCount = count;
+    setToolTip(m_displayName + QString(" (%1)").arg(count));
     m_countLabel->setText(QString::number(count));
+    updateOverlayLabels();
+}
+
+void CategoryButton::setDisplayName(const QString &name)
+{
+    m_displayName = name;
+    setToolTip(m_displayName + QString(" (%1)").arg(m_stickerCount));
     updateOverlayLabels();
 }
 
@@ -94,7 +103,7 @@ void CategoryButton::updateOverlayLabels()
         maxNameW = 20;
 
     QFontMetrics fm(m_nameLabel->font());
-    m_nameLabel->setText(fm.elidedText(m_categoryName, Qt::ElideRight, maxNameW));
+    m_nameLabel->setText(fm.elidedText(m_displayName, Qt::ElideRight, maxNameW));
     m_nameLabel->adjustSize();
     m_nameLabel->move(margin, m_buttonSize - m_nameLabel->height() - margin);
     m_countLabel->move(m_buttonSize - m_countLabel->width() - margin,

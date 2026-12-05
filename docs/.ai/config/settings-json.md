@@ -14,6 +14,7 @@
 | `checkForUpdatesOnStartup` | `true` | 启动查 GitHub 更新 |
 | `startWithWindows` | `false` | 开机自启 |
 | `logLevel` | `""`（未设置） | 日志级别；空 = 按构建类型推导（控制台构建 Debug，否则 Warning）；值为 `Debug`/`Info`/`Warning`/`Critical`/`Fatal`，等于构建默认时不落盘 |
+| `language` | `""`（跟随系统） | 界面语言：`""` 跟随系统（任一 `zh*` → `zh_CN`，否则 `en`）；`"en"` / `"zh_CN"` 显式；未知值回退英文；Base 页选“系统默认”时**清除该键**；Save & Reload 后生效 |
 | `openSettingsHotkey` | `"Ctrl+I"` | 全局热键：打开/切换设置对话框（录制模式字符串如 `"Ctrl+Shift+E"`；`""` = 未绑定） |
 | `openSettingsHotkeyEnabled` | `true` | 上述热键的启用开关（Base 页 "Enable" 复选框） |
 
@@ -23,6 +24,7 @@
 - `doubleClickTarget` 匹配顺序（appcontroller.cpp `onTrayActivated`，:280-341）：`"settings"` → `"first-library"`/空 → 库 id → 旧版目录名（QFileInfo::fileName）
 - 读走 `loadSettings()`（AppController 两条重载路径都先 loadSettings，appcontroller.cpp）
 - 无自动保存：Settings "Save & Reload" 才写盘
+- `language` 由 `LanguageManager::apply()` 解析；应用 `.qm` 从 `<exe>/language` 加载，缺失时回退英文（详见 [modules/core-i18n.md](../modules/core-i18n.md)）
 
 ## 环境变量
 

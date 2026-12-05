@@ -33,6 +33,8 @@ class ConfigManager : public QObject {
 
 public:
     explicit ConfigManager(QObject *parent = nullptr);
+    // 注入配置目录（空 = 现行为 <exe>/.stickersmanager）。测试用，避免读写真实用户配置。
+    explicit ConfigManager(const QString &configDir, QObject *parent = nullptr);
     ~ConfigManager();
 
     bool loadConfig();
@@ -86,6 +88,9 @@ public:
     // 日志级别："" = 未设置（按构建类型推导），否则 "Debug"/"Info"/"Warning"/"Critical"/"Fatal"
     QString getLogLevel() const;
     void setLogLevel(const QString &v);
+    // 界面语言："" = 跟随系统，否则 "en"/"zh_CN"（未知值由 LanguageManager 回退英文）
+    QString getLanguage() const;
+    void setLanguage(const QString &v);
     // 全局热键：打开/切换设置对话框（默认 Ctrl+I，录制模式改键，空串 = 未绑定）
     QString getOpenSettingsHotkey() const;
     void setOpenSettingsHotkey(const QString &v);

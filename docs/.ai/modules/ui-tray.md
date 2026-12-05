@@ -18,6 +18,7 @@
 托盘 Show 子菜单 triggered → 库 path → showWindow()/hide()
 双击 activated(DoubleClick) → getDoubleClickTarget() → settings / first-library / id / dirName（appcontroller.cpp:280-341）
 worker 线程 → notifyTray()（QueuedConnection）→ 托盘消息
+LanguageManager::languageChanged → TrayIcon::retranslate()（刷新菜单/动作文本）
 ```
 
 ## 依赖关系
@@ -30,7 +31,9 @@ worker 线程 → notifyTray()（QueuedConnection）→ 托盘消息
 - `updateShowMenu(libs)` 由 createWindows / applyChanges / fullReload 调用刷新
 - 库子菜单 action data 存库 path
 - 通知从工作线程必须经 `notifyTray()` 转 GUI 线程
+- QSystemTrayIcon 不是 QWidget，收不到 `QEvent::LanguageChange` → 依赖 `LanguageManager::languageChanged` 手动 `retranslate()`（详见 [core-i18n.md](./core-i18n.md)）
 
 ## 变更记录索引
 
+- 2026-12-05：多语言支持：`languageChanged` → `retranslate()` 刷新托盘菜单
 - 2025-01-14：docs/.ai Init（首次记录）

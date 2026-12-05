@@ -11,8 +11,9 @@ static void checkupdate(bool flag)
     QObject::connect(checker, &UpdateChecker::finished, [checker](bool success, const QString &latestVersion, const QString &)
                      {
             if (success && UpdateChecker::compareVersions(latestVersion, AppInfo::version()) > 0) {
-                TrayIcon::showMessage("Update Available",
-                                      "Stickers Manager " + latestVersion + " is now available.");
+                TrayIcon::showMessage(QObject::tr("Update Available"),
+                                      QObject::tr("Stickers Manager %1 is now available.")
+                                          .arg(latestVersion));
             }
             checker->deleteLater(); });
     checker->check();

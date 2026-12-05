@@ -1,6 +1,7 @@
 #include "generalsettingspage.h"
 #include "configmanager.h"
 #include "settingswidgets.h"
+#include "i18n.h"
 
 #include <QSpinBox>
 #include <QCheckBox>
@@ -28,21 +29,27 @@ GeneralSettingsPage::GeneralSettingsPage(ConfigManager *config, QWidget *parent)
     auto *contentLayout = new QVBoxLayout(content);
 
     // --- UI ---
-    auto *uiGroup = new QGroupBox("UI");
+    auto *uiGroup = new QGroupBox;
+    bindTitle(uiGroup, [this] { return tr("UI"); });
     auto *uiForm = new QFormLayout(uiGroup);
     m_categoryButtonSize = makeSpinBox(30, 300, config->getCategoryButtonSize(), this);
     m_gridCellSize = makeSpinBox(40, 400, config->getGridCellSize(), this);
     m_recentLimit = makeSpinBox(1, 1000, config->getRecentLimit(), this);
     m_recentEnabled = new QCheckBox(this);
     m_recentEnabled->setChecked(config->recentEnabled());
-    uiForm->addRow("Category Button Size:", m_categoryButtonSize);
-    uiForm->addRow("Grid Cell Size:", m_gridCellSize);
-    uiForm->addRow("Recent Limit:", m_recentLimit);
-    uiForm->addRow("Enable Recent Usage:", m_recentEnabled);
+    uiForm->addRow(makeBoundLabel(this, [this] { return tr("Category Button Size:"); }),
+                   makeFieldRow(m_categoryButtonSize, this));
+    uiForm->addRow(makeBoundLabel(this, [this] { return tr("Grid Cell Size:"); }),
+                   makeFieldRow(m_gridCellSize, this));
+    uiForm->addRow(makeBoundLabel(this, [this] { return tr("Recent Limit:"); }),
+                   makeFieldRow(m_recentLimit, this));
+    uiForm->addRow(makeBoundLabel(this, [this] { return tr("Enable Recent Usage:"); }),
+                   m_recentEnabled);
     contentLayout->addWidget(uiGroup);
 
     // --- Behavior ---
-    auto *bhvGroup = new QGroupBox("Behavior");
+    auto *bhvGroup = new QGroupBox;
+    bindTitle(bhvGroup, [this] { return tr("Behavior"); });
     auto *bhvForm = new QFormLayout(bhvGroup);
     m_copyOnDblClick = new QCheckBox(this);
     m_copyOnDblClick->setChecked(config->copyOnDoubleClick());
@@ -53,10 +60,13 @@ GeneralSettingsPage::GeneralSettingsPage(ConfigManager *config, QWidget *parent)
     auto *animThumbRow = new QWidget(this);
     auto *animThumbLayout = new QHBoxLayout(animThumbRow);
     animThumbLayout->setContentsMargins(0, 0, 0, 0);
-    auto *animThumbInfoBtn = makeInfoButton("Animate Thumbnails",
-        "Enabling this may cause lag or stutter when the library contains "
-        "many animated files. It is not recommended to enable it when there "
-        "are too many animated files.", animThumbRow);
+    auto *animThumbInfoBtn = makeInfoButton(
+        QT_TRANSLATE_NOOP("App", "Animate Thumbnails"),
+        QT_TRANSLATE_NOOP("App",
+                          "Enabling this may cause lag or stutter when the library contains "
+                          "many animated files. It is not recommended to enable it when there "
+                          "are too many animated files."),
+        animThumbRow);
     animThumbLayout->addWidget(m_animateThumbnails);
     animThumbLayout->addWidget(animThumbInfoBtn, 0, Qt::AlignLeft);
     animThumbLayout->addStretch();
@@ -72,19 +82,29 @@ GeneralSettingsPage::GeneralSettingsPage(ConfigManager *config, QWidget *parent)
     m_showCategoryName->setChecked(config->showCategoryName());
     m_showCategoryCount = new QCheckBox(this);
     m_showCategoryCount->setChecked(config->showCategoryCount());
-    bhvForm->addRow("Copy on Double-Click:", m_copyOnDblClick);
-    bhvForm->addRow("Highlight on Click:", m_highlightOnClick);
-    bhvForm->addRow("Animate Thumbnails:", animThumbRow);
-    bhvForm->addRow("Animate Preview:", m_animatePreview);
-    bhvForm->addRow("Show File Type Tag:", m_showFileTypeTag);
-    bhvForm->addRow("Show Sticker Name:", m_showStickerName);
-    bhvForm->addRow("Show Sticker Size:", m_showStickerSize);
-    bhvForm->addRow("Show Category Name:", m_showCategoryName);
-    bhvForm->addRow("Show Category Count:", m_showCategoryCount);
+    bhvForm->addRow(makeBoundLabel(this, [this] { return tr("Copy on Double-Click:"); }),
+                    m_copyOnDblClick);
+    bhvForm->addRow(makeBoundLabel(this, [this] { return tr("Highlight on Click:"); }),
+                    m_highlightOnClick);
+    bhvForm->addRow(makeBoundLabel(this, [this] { return tr("Animate Thumbnails:"); }),
+                    animThumbRow);
+    bhvForm->addRow(makeBoundLabel(this, [this] { return tr("Animate Preview:"); }),
+                    m_animatePreview);
+    bhvForm->addRow(makeBoundLabel(this, [this] { return tr("Show File Type Tag:"); }),
+                    m_showFileTypeTag);
+    bhvForm->addRow(makeBoundLabel(this, [this] { return tr("Show Sticker Name:"); }),
+                    m_showStickerName);
+    bhvForm->addRow(makeBoundLabel(this, [this] { return tr("Show Sticker Size:"); }),
+                    m_showStickerSize);
+    bhvForm->addRow(makeBoundLabel(this, [this] { return tr("Show Category Name:"); }),
+                    m_showCategoryName);
+    bhvForm->addRow(makeBoundLabel(this, [this] { return tr("Show Category Count:"); }),
+                    m_showCategoryCount);
     contentLayout->addWidget(bhvGroup);
 
     // --- Window ---
-    auto *winGroup = new QGroupBox("Window");
+    auto *winGroup = new QGroupBox;
+    bindTitle(winGroup, [this] { return tr("Window"); });
     auto *winForm = new QFormLayout(winGroup);
     QSize winSize = config->getWindowSize();
     QPoint winPos = config->getWindowPosition();
@@ -94,15 +114,21 @@ GeneralSettingsPage::GeneralSettingsPage(ConfigManager *config, QWidget *parent)
     m_winH = makeSpinBox(200, 9999, winSize.height(), this);
     m_alwaysOnTop = new QCheckBox(this);
     m_alwaysOnTop->setChecked(config->getDefaultAlwaysOnTop());
-    winForm->addRow("Position X:", m_winPosX);
-    winForm->addRow("Position Y:", m_winPosY);
-    winForm->addRow("Width:", m_winW);
-    winForm->addRow("Height:", m_winH);
-    winForm->addRow("Always on Top:", m_alwaysOnTop);
+    winForm->addRow(makeBoundLabel(this, [this] { return tr("Position X:"); }),
+                    makeFieldRow(m_winPosX, this));
+    winForm->addRow(makeBoundLabel(this, [this] { return tr("Position Y:"); }),
+                    makeFieldRow(m_winPosY, this));
+    winForm->addRow(makeBoundLabel(this, [this] { return tr("Width:"); }),
+                    makeFieldRow(m_winW, this));
+    winForm->addRow(makeBoundLabel(this, [this] { return tr("Height:"); }),
+                    makeFieldRow(m_winH, this));
+    winForm->addRow(makeBoundLabel(this, [this] { return tr("Always on Top:"); }),
+                    m_alwaysOnTop);
     contentLayout->addWidget(winGroup);
 
     // --- Reset ---
-    auto *resetBtn = new QPushButton("Reset to Defaults");
+    auto *resetBtn = new QPushButton;
+    bindText(resetBtn, [this] { return tr("Reset to Defaults"); });
     connect(resetBtn, &QPushButton::clicked, this, &GeneralSettingsPage::resetToDefaults);
     contentLayout->addWidget(resetBtn);
 

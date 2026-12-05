@@ -7,7 +7,7 @@
 ## 分层与模块
 
 ### 入口层（src/main.cpp 43 行 + src/ui/appcontroller.cpp）
-- main.cpp：单实例锁、Fusion、ConfigManager、`AppController::startup()` 调用
+- main.cpp：单实例锁、Fusion、ConfigManager + LanguageManager（重复实例提示前应用语言）、`AppController::startup()` 调用
 - appcontroller：首启设置（`startup()` 内顺序敏感：首启模态 → createWindows → applySettingsHotkey → 托盘）
 - 窗口生命周期：`createWindows` / `removeStaleWindows`（path 即身份）
 - 热键：`rebuildHotkeyMapping`（只收 enabled && hotkey 非空）→ `onGlobalKeyReleased` → `compareShortcutKeys` → showWindow/hide
@@ -49,6 +49,11 @@
 ### 更新层（src/core/updatechecker.cpp）
 - GitHub API `releases/latest`；`compareVersions` 数值比较 major.minor.patch
 
+### 国际化层（src/core/languagemanager.cpp、src/utils/i18n.h）
+- `LanguageManager` 单例：`settings.json` `language` → 系统/英文/中文解析；加载 `<exe>/language` 应用翻译器与 Qt `qtbase_/qt_` 翻译器；缺失 `.qm` 回退英文
+- `i18n.h` 绑定：`tr()` 回调立即执行并在 `QEvent::LanguageChange` 重跑；状态型文案走 `changeEvent`；托盘经 `languageChanged` 手动重译
+- Save & Reload → `applyChanges` → `applyLanguage()`；无文件监听，按语言 + `.qm` mtime/size 判重
+
 ## 数据流
 
 ```
@@ -59,6 +64,7 @@ config.json/settings.json → ConfigManager（mergeDefaults）→ MainWindow（r
 GIF：滚入 loadAnimation（QMovie+QBuffer）→ 滚出 unloadAnimation
 热键：GlobalInputListener → keyReleased → keyCodeToKeyString+modifiersToString → compareShortcutKeys → show/hide
 托盘双点 → getDoubleClickTarget() → settings / first-library / 库 id / 旧版 dirName
+语言：settings.json language → LanguageManager::apply → 翻译器装载 → QEvent::LanguageChange → i18n.h 绑定重译
 ```
 
 ## 路由架构
@@ -96,5 +102,5 @@ GIF：滚入 loadAnimation（QMovie+QBuffer）→ 滚出 unloadAnimation
 ## 架构演进
 
 - 初始：单窗口单库 → 多窗口每库一窗（createWindows）
-- 当前：override 体系、Recent、GIF 生命周期、EffectiveSettings 热路径缓存
+- 当前：override 体系、Recent、GIF 生命周期、EffectiveSettings 热路径缓存、运行时中英切换（英文兜底）
 - 规划：TODO（无实测规划文档）

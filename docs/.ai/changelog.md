@@ -4,6 +4,60 @@
 
 ---
 
+## [2026-12-05]
+
+### 测试：Qt Test + CTest 测试层（TODO ④）
+
+- **替换 PowerShell E2E**：删除 `tests/test_structure_hint.ps1` / `test_addlib.ps1` / `test_reload_path.ps1` / `test_preview.ps1` 及 `seed.ps1` / `make_fixtures.ps1` / `tests/fixtures/`；测试层改为 **Qt Test + CTest**，不再引入任何 PowerShell/Pester/UIA 脚本（用户要求）
+- **CMake**：
+  - `cmake_minimum_required` 3.16 → **3.21**（`$<TARGET_RUNTIME_DLLS>`）
+  - 新增 `SM_TESTS`（不传时 Debug = ON / Release = OFF，`message(STATUS)` 打印）；ON 时 `find_package(Qt6 COMPONENTS Test REQUIRED)` + `enable_testing()` + `add_subdirectory(tests)`
+  - CI：Configure 加 `-DSM_TESTS=ON`，Build 后新增 `ctest --test-dir build --output-on-failure` 门禁（非零 → 后续 Assemble/7z/ISCC/tag 全不执行）；Assemble `$keep` 加 `tests` / `tests_tmp` / `Testing`，测试产物不进 7z/安装包
+- **测试基建（`tests/`）**：
+  - `sm_add_test()`：统一产物目录 `build/tests/`、`$<TARGET_RUNTIME_DLLS>` + MinGW 运行库（`libgcc_s_seh-1` / `libstdc++-6` / `libwinpthread-1`）+ `platforms/qoffscreen.dll` 部署、每测试独立 scratch `build/tests_tmp/<name>/`（`SM_TEST_SCRATCH_DIR`）、GUI 测试 `QT_QPA_PLATFORM=offscreen`
+  - `tests/run_test.cmake`：Windows 下 QtTest 默认日志走控制台句柄，被 CTest 重定向后为空；改为 `-o <scratch>/<test>.log,txt` 落盘，成功静默、失败回显完整断言日志
+  - `tst_ui` 一个 exe 编译全部 core+ui（排除 `main.cpp` / `appcontroller.cpp`），`main()` 依次跑 `TestSettingsPage`、`TestMainWindow`；`SM_TEST_CLASS` 让 CTest 按类拆分条目（日志分文件、失败可定位）
+  - `tests/testdir.h` 的 `makeScratchDir()` 把 `QTemporaryDir` 根指向 `SM_TEST_SCRATCH_DIR`（`build/tests_tmp/<test>/`）：fixture / 配置全在项目内，不写系统 `%TEMP%`，测试结束自动删除
+- **单元测试（6 个，各自只编译需要的生产源码）**：
+  - `tst_config`：`hardDefaults` 默认值、`mergeDefaults` 缺键/类型损坏回填且不写盘、legacy id 补号 + 按 id 排序、`addLibrary`（maxId+1 / canonical 查重 / 同 id 原地替换 / 撞库拒绝 / 死路径追加）、`getEffectiveXxx` 三段链与显式 0、settings.json roundtrip 与清键
+  - `tst_librarystructure`：MissingFolder / NoCategories / NoImages / Ok 四态、preview/非图片/深层图片排除、路径 trim
+  - `tst_recentusage`：md5 文件名、置顶去重、显示截断 vs 落盘上限 100、load 排序/剔除已删文件、坏 JSON 容错、clear、空库路径
+  - `tst_fsutil`：`forEachStickerFile` 非递归 + preview 排除 + 根目录文件不算类目、`formatBytes` 边界、`isPreviewFile`
+  - `tst_util`：`compareVersions` 数字比较（2.10 > 2.9）/v 前缀/尾零/垃圾输入、`ShortcutCompare`、键码与修饰键映射
+  - `tst_imageformat`：扩展名大小写、16 项支持列表无重复、GIF 判定、坏/缺失文件、PNG 解码与缩放兜底
+- **UI 测试**：
+  - `TestSettingsPage`：结构黄字三态 + 路径修复后消失、Add/Browse/Delete、Save 落盘 / Cancel 不落盘、重复路径拦截保存
+  - `TestMainWindow`：类目加载与 Recent 初始隐藏、类目/贴纸搜索过滤、双击复制写 recent 并隐藏窗口、右键预览 + 左键切图 + 隐藏关预览、死路径选目录原地替换并落盘、重启不再弹框、选已有库被拒时配置不变
+- **生产代码 seams（向后兼容）**：
+  - `src/ui/filedialoghelper.{h,cpp}`：`setDirectoryPicker()` 注入目录选择，三个 `QFileDialog::getExistingDirectory` 调用点（Add / Browse / 死路径回退）收口
+  - 控件 `objectName`：`addLibraryButton` / `browseLibraryButton` / `deleteLibraryButton` / `libraryPathEdit` / `structureHint` / `stickerSearchInput` / `categorySearchInput` / `saveButton` / `cancelButton`
+  - `ConfigManager(const QString &configDir, QObject*)` 重载 + `RecentUsageStore::load(libraryPath, configDir)` 默认参数；`MainWindow` 的 recent 文件改从 `ConfigManager` 配置目录推导
+  - `checkLibraryStructure` / `StructureCheck` / `StructureStatus` 拆到 `src/core/librarystructure.{h,cpp}`（`structureMessage` 留在 `librarysettingspage.cpp`，保留 `LibrarySettingsPage` 翻译上下文）；状态改为枚举 + 控件 `structureStatus` property
+- **测试暴露并修复**：`ConfigManager::addLibrary()` 注释写「大小写归一」，实现却用 `canonicalPath()` 区分大小写；改为 `QString::compare(..., Qt::CaseInsensitive)`，与设置页 `collectToConfig()` 的 `toLower()` 查重一致
+- **验证**：`ctest --output-on-failure` 8/8 通过（6 单元 + 2 UI 类）；Debug 全量构建通过；`-DSM_TESTS=OFF` 配置/构建不受影响
+- **文档**：`tests/README.md` 重写（运行方式 + 覆盖表 + 手工验收清单）；`AGENTS.md` 更新 Build/Tests/目录；新增 `docs/.ai/best-practices/testing.md`；`docs/.ai/index.md` / `changelog.md` / `core-i18n.md` / `ui-settings.md` / `development.md` / `project-overview.md` 清除 PowerShell/E2E 表述；根 `TODO` 的 ④ 标记完成；根 `CHANGELOG.md` 的 v2.11.0 条目补全；`README.md` 保持英文主文档并新增 `docs/README.zh.md` 中文入口（CI 把它打包到 `release/docs/`）
+
+## [2026-12-05]
+
+### 功能：多语言支持（英文 / 简体中文，运行时切换）
+
+- **需求与拍板**：默认跟随系统、用户设置优先、设置项放 Base、显示支持语言、目前仅英文/中文、英文兜底；源文件在根目录 `languages/`，构建输出 `<build>/language/`；切换在 Save & Reload 时生效（不随下拉立即变）；不引入 `QFileSystemWatcher`；产品名/配置键/热键串/日志/文件名/大小单位/内部 `Recent` 键不翻译
+- **LanguageManager**（`src/core/languagemanager.h/.cpp`，单例）：
+  - 解析：`""` → `QLocale::system().uiLanguages()`（任一 `zh*` → `zh_CN`，否则 `en`）；`"en"` / `"zh_CN"` 显式；未知值 → 英文
+  - 加载：应用翻译器从 `<exe>/language`；Qt 翻译器先 `<exe>/translations` 再 `QLibraryInfo::TranslationsPath`，同时接受 `qtbase_<code>.qm`（Qt 安装包）与 `qt_<code>.qm`（windeployqt 部署的伞名，本次修复点）
+  - 兜底：应用 `.qm` 缺失/无效 → 英文 + 警告日志
+  - 热重载：`apply()` 仅在解析语言或 `.qm` mtime+size 戳变化时重装；`removeTranslator()` 后手动向顶层控件派发 `QEvent::LanguageChange`（Qt 不保证自动派发）；无文件监听
+- **调用点**：`main.cpp` 在重复实例提示前应用（提示本身本地化）；`AppController` 构造、首启模态后、`fullReload`、`applyChanges`；托盘在 `languageChanged` 后 `retranslate()`
+- **UI 接入**：新增 `src/utils/i18n.h`（`bindText/bindTitle/bindToolTip/bindPlaceholder/bindWindowTitle/bindTabText/makeBoundLabel`，回调立即执行 + LanguageChange 重跑，binding parent 到控件）；四个设置页、主窗口、类目/贴纸格、预览、热键录制、更新检查、启动锁提示全部接入；状态型文案用 `changeEvent`（MainWindow 的 Recent 显示名、ImagePreviewDialog 的 First/Last/加载态、HotkeyCaptureButton 录制态）；`CategoryButton` 内部分类键与显示名分离；`BoolCombo` 显示文本重译但 item data 固定 `general`/`on`/`off`
+- **配置与 UI**：`settings.json` 新增 `language`（默认 `""`，Base 页选“系统默认”时清除键）；Base 页首组语言下拉（系统默认 / English / 简体中文，语言名不翻译），Save & Reload 后生效
+- **构建**：`CMakeLists.txt` 引入 `LinguistTools`，新增 `translations` ALL 目标（`Qt6::lrelease` 把 `languages/zh_CN.ts` 编译到 `${CMAKE_BINARY_DIR}/language/zh_CN.qm`），exe 依赖该目标；`windeployqt --translations zh_CN` 部署 Qt 标准对话框翻译；翻译编辑是普通构建输入，无需重跑 cmake
+- **翻译目录**：`languages/zh_CN.ts` 168 条全部完成（lupdate 生成；lrelease 168 finished / 0 unfinished）；英文为源语言，无 `en.qm`
+- **测试与验收**：
+  - `tests/seed.ps1` 固定 `language=en`，保证中文 Windows 上四个 E2E 的英文文案断言稳定；`tests/README.md` 同步
+  - 手工 i18n 运行时验证 49/49：zh_CN 四设置页 / Recent 最近使用与右键菜单 / Qt 文件框与消息框（确定）；zh→en→zh 热切换；系统默认（en-US → 英文，保存后键被移除）；未知 `fr` → 英文；删除 `zh_CN.qm` → 英文 + 日志警告
+  - 回归：`test_structure_hint` 31/31、`test_addlib` 29/29、`test_reload_path` 19/19、`test_preview` 14/14
+- **文档**：`AGENTS.md` 新增 Internationalization 章节并同步构建/配置/目录/测试说明；TODO 首项标记完成；`docs/.ai` 同步（index、core-i18n、core-config、settings-json、ui-settings、ui-mainwindow、ui-tray、architecture、project-overview、development、quick-start、deployment）
+
 ## [2026-10-26]
 
 ### 功能：库结构不受支持 → 设置页卡片黄字提示（TODO #2）

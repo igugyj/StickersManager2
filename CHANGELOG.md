@@ -1,3 +1,22 @@
+# Changelog — v2.10.1 → v2.11.0 (2026.12.05)
+
+### Added
+
+- **English / 简体中文 interface** — the app follows your system language by default, and you can pick **System default / English / 简体中文** in Settings → Base. The change takes effect on **Save & Reload** (no restart), with English as the fallback when a translation is missing or unsupported. The product name, config keys, hotkeys, log messages and file names stay untranslated
+- Qt's own dialogs (folder picker, message boxes) are localized together with the app
+
+### Changed
+
+- Settings value fields keep a stable, comfortable width instead of stretching across the whole row
+
+### Fixes
+
+- Scrolling a Settings page no longer changes spin-box or dropdown values by accident — the mouse wheel adjusts a field only when it already has keyboard focus
+
+### Under the hood
+
+- Replaced the PowerShell UI-automation tests with a **Qt Test + CTest** suite (6 unit tests + 2 UI test classes); CI runs `ctest` before packaging, and test binaries are excluded from the portable/installer payload
+
 # Changelog — v2.10.0 → v2.10.1 (2026.11.28)
 
 ### Fixes

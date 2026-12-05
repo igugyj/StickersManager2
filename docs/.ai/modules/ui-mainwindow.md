@@ -57,9 +57,11 @@ m_config + LibraryConfig → 构造 → loadLibrary()（StickerLibrary 扫描）
 - **鼠标分发（cell 只发信号，动作在 MainWindow）**：`mousePressEvent` 三分支 → `rightClicked` / `middleClicked` / `clicked`；`mouseDoubleClickEvent` 仅**左键**做复制（中键/右键双击直接 return，避免中键双击既复制又开两次资源管理器）。左键在预览开着时还会 `ImagePreviewDialog::setCurrentFile()` 把预览**切到被点的 cell**（同类目命中索引，跨类目重建 siblings）
 - **`MainWindow::closePreview()`**（幂等助手）**三处调用**：**右键 toggle 关闭**、**`hideEvent`（隐即关闭，不恢复）**、**中键打开资源管理器前** —— 预览是独立 top-level 窗口，不随父窗口 `hide()` 隐藏，必须显式关
 - `mousePressEvent` 不做高亮，仅发射信号
+- **i18n**：窗口标题 `"Stickers Manager - <dirName>"` 的产品名前缀不翻译（dirName 原样）；Recent 显示名、搜索占位、右键菜单、托盘提示等用 `tr()` + `src/utils/i18n.h` 绑定，状态型显示名在 `changeEvent` 刷新（详见 [core-i18n.md](./core-i18n.md)）
 
 ## 变更记录索引
 
+- 2026-12-05：多语言支持：标题/Recent 显示名/搜索/右键菜单接入 i18n 绑定，Recent 显示名在 LanguageChange 时刷新
 - 2026-10-26：新增中键 `middleClicked` → `onStickerMiddleClicked`（关预览 → 高亮 → `explorer /select`）；双击限左键复制；预览残留修复：`hideEvent` 里 `closePreview()`（隐即关闭）；预览跟随点击（`onStickerClicked` → `setCurrentFile`）
 - 2026-10-25：隐藏即释放（hideEvent 卸 GIF + 清缩略图缓存）+ `[mem]` 内存埋点（hideEvent/showEvent）
 - 2025-01-14：docs/.ai Init（首次记录）
