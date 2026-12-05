@@ -119,6 +119,7 @@ The suite covers config/scanning/recent-usage/image-format logic plus the Settin
 
 - [Android.EweSticker](https://github.com/FredHappyface/Android.EweSticker) — data structure reference for organizing sticker libraries
 - [MemeManager](https://github.com/shuiping233/MemeManager) — inspired the low-memory design (unload off-screen animations, release memory on hide) and keyboard shortcut support
+- [Sticker Collection](https://github.com/igugyj/sticker-collection) - A curated collection of sticker packs, suitable as a sticker source for sticker management apps
 
 ## License
 
