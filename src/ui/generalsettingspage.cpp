@@ -35,9 +35,9 @@ GeneralSettingsPage::GeneralSettingsPage(ConfigManager *config, QWidget *parent)
     m_recentLimit = makeSpinBox(1, 1000, config->getRecentLimit(), this);
     m_recentEnabled = new QCheckBox(this);
     m_recentEnabled->setChecked(config->recentEnabled());
-    uiForm->addRow("Category Button Size:", m_categoryButtonSize);
-    uiForm->addRow("Grid Cell Size:", m_gridCellSize);
-    uiForm->addRow("Recent Limit:", m_recentLimit);
+    uiForm->addRow("Category Button Size:", makeFieldRow(m_categoryButtonSize, this));
+    uiForm->addRow("Grid Cell Size:", makeFieldRow(m_gridCellSize, this));
+    uiForm->addRow("Recent Limit:", makeFieldRow(m_recentLimit, this));
     uiForm->addRow("Enable Recent Usage:", m_recentEnabled);
     contentLayout->addWidget(uiGroup);
 
@@ -94,10 +94,10 @@ GeneralSettingsPage::GeneralSettingsPage(ConfigManager *config, QWidget *parent)
     m_winH = makeSpinBox(200, 9999, winSize.height(), this);
     m_alwaysOnTop = new QCheckBox(this);
     m_alwaysOnTop->setChecked(config->getDefaultAlwaysOnTop());
-    winForm->addRow("Position X:", m_winPosX);
-    winForm->addRow("Position Y:", m_winPosY);
-    winForm->addRow("Width:", m_winW);
-    winForm->addRow("Height:", m_winH);
+    winForm->addRow("Position X:", makeFieldRow(m_winPosX, this));
+    winForm->addRow("Position Y:", makeFieldRow(m_winPosY, this));
+    winForm->addRow("Width:", makeFieldRow(m_winW, this));
+    winForm->addRow("Height:", makeFieldRow(m_winH, this));
     winForm->addRow("Always on Top:", m_alwaysOnTop);
     contentLayout->addWidget(winGroup);
 

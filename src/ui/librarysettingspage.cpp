@@ -476,16 +476,18 @@ void LibrarySettingsPage::rebuildList() {
         posRow->addWidget(winPosX);
         posRow->addWidget(new QLabel("Y:"));
         posRow->addWidget(winPosY);
+        posRow->addStretch();
         auto *sizeRow = new QHBoxLayout;
         sizeRow->addWidget(new QLabel("W:"));
         sizeRow->addWidget(winW);
         sizeRow->addWidget(new QLabel("H:"));
         sizeRow->addWidget(winH);
+        sizeRow->addStretch();
 
         winOvForm->addRow(useCustomGeometry);
         winOvForm->addRow("Position:", posRow);
         winOvForm->addRow("Size:", sizeRow);
-        winOvForm->addRow("Always on Top:", alwaysOnTop);
+        winOvForm->addRow("Always on Top:", makeFieldRow(alwaysOnTop, this));
         ovLayout->addWidget(winOv);
 
         // -- UI overrides --
@@ -498,10 +500,10 @@ void LibrarySettingsPage::rebuildList() {
             libCfg.settings["ui"].toObject().contains("recentEnabled")
                 ? boolToCombo(libCfg.settings["ui"].toObject()["recentEnabled"].toBool())
                 : "General", this);
-        uiOvForm->addRow("Grid Cell Size:", ovGridCellSize);
-        uiOvForm->addRow("Category Button Size:", ovCategoryBtnSize);
-        uiOvForm->addRow("Recent Limit:", ovRecentLimit);
-        uiOvForm->addRow("Enable Recent Usage:", ovRecentEnabled);
+        uiOvForm->addRow("Grid Cell Size:", makeFieldRow(ovGridCellSize, this));
+        uiOvForm->addRow("Category Button Size:", makeFieldRow(ovCategoryBtnSize, this));
+        uiOvForm->addRow("Recent Limit:", makeFieldRow(ovRecentLimit, this));
+        uiOvForm->addRow("Enable Recent Usage:", makeFieldRow(ovRecentEnabled, this));
         ovLayout->addWidget(uiOv);
 
         // -- Behavior overrides --
@@ -526,8 +528,9 @@ void LibrarySettingsPage::rebuildList() {
             "Enabling this may cause lag or stutter when the library contains "
             "many animated files. It is not recommended to enable it when there "
             "are too many animated files.", animThumbRow);
-        animThumbLayout->addWidget(ovAnimThumb, 1);
+        animThumbLayout->addWidget(ovAnimThumb);
         animThumbLayout->addWidget(animThumbInfoBtn, 0, Qt::AlignLeft);
+        animThumbLayout->addStretch();
         auto *ovAnimPrev = makeBoolCombo(
             libCfg.settings["behavior"].toObject().contains("animatePreview")
                 ? boolToCombo(libCfg.settings["behavior"].toObject()["animatePreview"].toBool())
@@ -552,15 +555,15 @@ void LibrarySettingsPage::rebuildList() {
             libCfg.settings["behavior"].toObject().contains("showCategoryCount")
                 ? boolToCombo(libCfg.settings["behavior"].toObject()["showCategoryCount"].toBool())
                 : "General", this);
-        bhvOvForm->addRow("Copy on Double-Click:", ovCopyDbl);
-        bhvOvForm->addRow("Highlight on Click:", ovHighlight);
+        bhvOvForm->addRow("Copy on Double-Click:", makeFieldRow(ovCopyDbl, this));
+        bhvOvForm->addRow("Highlight on Click:", makeFieldRow(ovHighlight, this));
         bhvOvForm->addRow("Animate Thumbnails:", animThumbRow);
-        bhvOvForm->addRow("Animate Preview:", ovAnimPrev);
-        bhvOvForm->addRow("Show File Type Tag:", ovTag);
-        bhvOvForm->addRow("Show Sticker Name:", ovStickerName);
-        bhvOvForm->addRow("Show Sticker Size:", ovStickerSize);
-        bhvOvForm->addRow("Show Category Name:", ovCategoryName);
-        bhvOvForm->addRow("Show Category Count:", ovCategoryCount);
+        bhvOvForm->addRow("Animate Preview:", makeFieldRow(ovAnimPrev, this));
+        bhvOvForm->addRow("Show File Type Tag:", makeFieldRow(ovTag, this));
+        bhvOvForm->addRow("Show Sticker Name:", makeFieldRow(ovStickerName, this));
+        bhvOvForm->addRow("Show Sticker Size:", makeFieldRow(ovStickerSize, this));
+        bhvOvForm->addRow("Show Category Name:", makeFieldRow(ovCategoryName, this));
+        bhvOvForm->addRow("Show Category Count:", makeFieldRow(ovCategoryCount, this));
         ovLayout->addWidget(bhvOv);
 
         auto *resetBtn = new QPushButton("Reset", this);

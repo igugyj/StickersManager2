@@ -6,6 +6,7 @@
 #include "log.hpp"
 #include "hotkeycapture.h"
 #include "convertcodetostring.hpp"
+#include "settingswidgets.h"
 
 #include <QComboBox>
 #include <QFormLayout>
@@ -93,7 +94,7 @@ BaseSettingsPage::BaseSettingsPage(ConfigManager *config, QWidget *parent)
     auto *trayGroup = new QGroupBox("Tray");
     auto *trayForm = new QFormLayout(trayGroup);
 
-    m_doubleClickTarget = new QComboBox(this);
+    m_doubleClickTarget = new WheelSafe<QComboBox>(this);
     populateTargets();
 
     trayForm->addRow("Double-click action:", m_doubleClickTarget);
@@ -102,26 +103,29 @@ BaseSettingsPage::BaseSettingsPage(ConfigManager *config, QWidget *parent)
     // --- Performance ---
     auto *perfGroup = new QGroupBox("Performance");
     auto *perfForm = new QFormLayout(perfGroup);
-    m_searchDelayMs = new QSpinBox(this);
+    m_searchDelayMs = new WheelSafe<QSpinBox>(this);
     m_searchDelayMs->setRange(0, 5000);
     m_searchDelayMs->setSuffix(" ms");
     m_searchDelayMs->setValue(config->getSearchDelayMs());
-    m_thumbnailCacheSize = new QSpinBox(this);
+    m_searchDelayMs->setMinimumWidth(kSettingFieldMinWidth);
+    m_thumbnailCacheSize = new WheelSafe<QSpinBox>(this);
     m_thumbnailCacheSize->setRange(10, 5000);
     m_thumbnailCacheSize->setValue(config->getThumbnailCacheSize());
-    perfForm->addRow("Search Delay:", m_searchDelayMs);
-    perfForm->addRow("Thumbnail Cache Size:", m_thumbnailCacheSize);
+    m_thumbnailCacheSize->setMinimumWidth(kSettingFieldMinWidth);
+    perfForm->addRow("Search Delay:", makeFieldRow(m_searchDelayMs, this));
+    perfForm->addRow("Thumbnail Cache Size:", makeFieldRow(m_thumbnailCacheSize, this));
     contentLayout->addWidget(perfGroup);
 
     // --- Logging ---
     auto *logGroup = new QGroupBox("Logging");
     auto *logForm = new QFormLayout(logGroup);
-    m_logLevel = new QComboBox(this);
+    m_logLevel = new WheelSafe<QComboBox>(this);
     m_logLevel->addItem("Debug", "Debug");
     m_logLevel->addItem("Info", "Info");
     m_logLevel->addItem("Warning", "Warning");
     m_logLevel->addItem("Critical", "Critical");
     m_logLevel->addItem("Fatal", "Fatal");
+    m_logLevel->setMinimumWidth(kSettingFieldMinWidth);
     m_logLevel->setToolTip(
         "Default: Debug for Debug builds, Warning for Release builds.");
     // 显示实际生效级别：settings.json 存了就用它，没存按构建类型推导
@@ -133,7 +137,7 @@ BaseSettingsPage::BaseSettingsPage(ConfigManager *config, QWidget *parent)
             break;
         }
     }
-    logForm->addRow("Log Level:", m_logLevel);
+    logForm->addRow("Log Level:", makeFieldRow(m_logLevel, this));
     contentLayout->addWidget(logGroup);
 
     // --- Hotkey（全局热键：打开/切换设置对话框，与库热键同一套检测系统） ---
