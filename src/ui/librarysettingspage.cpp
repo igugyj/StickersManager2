@@ -1,5 +1,6 @@
 #include "librarysettingspage.h"
 #include "configmanager.h"
+#include "filedialoghelper.h"
 #include "hotkeycapture.h"
 #include "convertcodetostring.hpp"
 #include "settingswidgets.h"
@@ -14,7 +15,6 @@
 #include <QComboBox>
 #include <QGroupBox>
 #include <QFormLayout>
-#include <QFileDialog>
 #include <QJsonArray>
 #include <QJsonObject>
 #include <QDir>
@@ -99,45 +99,6 @@ static QString structureMessage(StructureStatus status)
             "are scanned, deeper folders are not read");
     }
     return QString();
-}
-
-// 结构检查（TODO ②）：库路径能否被 scanLibrary 解析出内容。
-// 判定口径：0 个直接子目录，或直接子目录里没有支持格式的图片
-// （图片埋在更深层目录 = 直接子目录里没有，同样命中；扫描只解析到直接子目录）。
-static StructureCheck checkLibraryStructure(const QString &libPath)
-{
-    StructureCheck r;
-    r.path = libPath.trimmed();
-    const QDir root(r.path);
-    if (r.path.isEmpty() || !root.exists()) {
-        r.status = StructureStatus::MissingFolder;
-        return r;
-    }
-    // 与 StickerLibrary::scanLibrary 完全一致的类目枚举：只取直接子目录（不含隐藏）
-    const QStringList categoryDirs = root.entryList(QDir::Dirs | QDir::NoDotAndDotDot);
-    if (categoryDirs.isEmpty()) {
-        r.status = StructureStatus::NoCategories;
-        return r;
-    }
-    bool hasImage = false;
-    for (const QString &name : categoryDirs) {
-        const auto files = QDir(r.path + '/' + name).entryInfoList(QDir::Files);
-        for (const QFileInfo &fi : files) {
-            if (isPreviewFile(fi.fileName()))
-                continue;
-            if (ImageLoader::isFormatSupported(fi.absoluteFilePath())) {
-                hasImage = true;
-                break;
-            }
-        }
-        if (hasImage)
-            break;
-    }
-    if (!hasImage) {
-        r.status = StructureStatus::NoImages;
-        return r;
-    }
-    return r; // Ok = 结构正常
 }
 
 static const char *kLibraryDragMime = "application/x-stickersmanager-library";
@@ -332,6 +293,7 @@ LibrarySettingsPage::LibrarySettingsPage(ConfigManager *config, QWidget *parent)
     auto *root = new QVBoxLayout(this);
 
     auto *addBtn = new QPushButton;
+    addBtn->setObjectName("addLibraryButton");
     bindText(addBtn, [this] { return tr("+ Add Library"); });
     addBtn->setFixedWidth(200);
     auto *topLayout = new QHBoxLayout;
@@ -415,9 +377,11 @@ void LibrarySettingsPage::rebuildList() {
         // Row 1: path + browse
         auto *pathRow = new QHBoxLayout;
         auto *pathEdit = new QLineEdit(libCfg.path);
+        pathEdit->setObjectName("libraryPathEdit");
         bindPlaceholder(pathEdit, [this] { return tr("Path to sticker library..."); });
         pathEdit->setMinimumWidth(300);
         auto *browseBtn = new QPushButton;
+        browseBtn->setObjectName("browseLibraryButton");
         bindText(browseBtn, [this] { return tr("Browse"); });
         pathRow->addWidget(pathEdit);
         pathRow->addWidget(browseBtn);
@@ -425,6 +389,7 @@ void LibrarySettingsPage::rebuildList() {
         // 结构提示（黄字，TODO ②）：路径无效 / 无类目 / 直接子目录里没有图片时挂在 path 行下方。
         // 状态存成动态属性，语言切换时由绑定按当前语言重绘。
         auto *structHint = new QLabel(card);
+        structHint->setObjectName("structureHint");
         structHint->setWordWrap(true);
         structHint->setStyleSheet("QLabel { color: #c47f00; }");
         bindTranslation(structHint, [structHint] {
@@ -447,6 +412,7 @@ void LibrarySettingsPage::rebuildList() {
         bindText(enabledCheck, [this] { return tr("Enable Hotkey"); });
         enabledCheck->setChecked(libCfg.enabled);
         auto *delBtn = new QPushButton;
+        delBtn->setObjectName("deleteLibraryButton");
         bindText(delBtn, [this] { return tr("Delete"); });
         hkRow->addWidget(makeBoundLabel(this, [this] { return tr("Hotkey:"); }));
         hkRow->addWidget(hotkeyBtn, 1);
@@ -843,8 +809,7 @@ void LibrarySettingsPage::startStructureCheck(int index)
 }
 
 void LibrarySettingsPage::addLibrary() {
-    QString path = QFileDialog::getExistingDirectory(this, tr("Select Sticker Library Folder"),
-        QString(), QFileDialog::ShowDirsOnly | QFileDialog::DontUseNativeDialog);
+    QString path = FileDialogHelper::pickDirectory(this, tr("Select Sticker Library Folder"));
     if (path.isEmpty()) return;
 
     auto libs = m_config->getLibraries();
@@ -887,9 +852,8 @@ void LibrarySettingsPage::removeLibrary(int index) {
 
 void LibrarySettingsPage::browseLibrary(int index) {
     if (index < 0 || index >= m_libs.size()) return;
-    QString path = QFileDialog::getExistingDirectory(this, tr("Select Sticker Library Folder"),
-                                                     m_libs[index].pathEdit->text(),
-        QFileDialog::ShowDirsOnly | QFileDialog::DontUseNativeDialog);
+    QString path = FileDialogHelper::pickDirectory(this, tr("Select Sticker Library Folder"),
+                                                   m_libs[index].pathEdit->text());
     if (!path.isEmpty()) {
         m_libs[index].pathEdit->setText(path);
         // 触发点 3/3：Browse 换了目录 → 重查结构

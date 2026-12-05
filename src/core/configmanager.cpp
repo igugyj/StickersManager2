@@ -70,12 +70,17 @@ static QJsonObject defaultSettings() {
 }
 
 ConfigManager::ConfigManager(QObject *parent)
+    : ConfigManager(QString(), parent) {
+}
+
+ConfigManager::ConfigManager(const QString &configDir, QObject *parent)
     : QObject(parent) {
-    QString exeDir = QCoreApplication::applicationDirPath();
-    QDir configDir = QDir(exeDir + "/.stickersmanager");
-    QDir().mkpath(configDir.absolutePath());
-    m_configPath = configDir.absolutePath() + "/config.json";
-    m_settingsPath = configDir.absolutePath() + "/settings.json";
+    const QString dir = configDir.isEmpty()
+        ? QCoreApplication::applicationDirPath() + "/.stickersmanager"
+        : configDir;
+    QDir().mkpath(dir);
+    m_configPath = QDir(dir).absolutePath() + "/config.json";
+    m_settingsPath = QDir(dir).absolutePath() + "/settings.json";
 
     if (!loadConfig()) {
         qWarning() << "Using default configuration";
@@ -257,7 +262,7 @@ bool ConfigManager::addLibrary(const LibraryConfig &lib) {
             for (int j = 0; j < libs.size(); ++j) {
                 if (j == sameId) continue;
                 const QString other = QDir(libs[j].path).canonicalPath();
-                if (!other.isEmpty() && other == canonical)
+                if (!other.isEmpty() && other.compare(canonical, Qt::CaseInsensitive) == 0)
                     return false;
             }
         }
@@ -268,7 +273,8 @@ bool ConfigManager::addLibrary(const LibraryConfig &lib) {
 
     if (!canonical.isEmpty()) {
         for (const auto &existing : libs) {
-            if (!existing.path.isEmpty() && QDir(existing.path).canonicalPath() == canonical)
+            if (!existing.path.isEmpty()
+                && QDir(existing.path).canonicalPath().compare(canonical, Qt::CaseInsensitive) == 0)
                 return false;
         }
     }

@@ -11,7 +11,8 @@ public:
         qint64 time;
     };
 
-    void load(const QString &libraryPath);
+    // configDir 为空 = 现行为 <exe>/.stickersmanager；测试可注入独立目录。
+    void load(const QString &libraryPath, const QString &configDir = QString());
     void recordUse(const QString &filePath);
     void clear();
     void setLimit(int limit) { m_limit = qMax(1, limit); }

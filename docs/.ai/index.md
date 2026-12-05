@@ -7,9 +7,21 @@
 3. `MainWindow::m_eff` 缓存有效设置：新设置必须同时加进 `EffectiveSettings` 和 `refreshEffectiveSettings()`，滚动热路径（updateVisibleCells）只读 `m_eff`
 4. 两条运行时重载路径不可混淆：`fullReload`（托盘 Rescan，重建窗口+重扫库） vs `applyChanges`（设置 applied 信号，只更新配置不重扫）
 5. 任务完成后必须：清冗余 + 更新对应文档 + 写 changelog
-6. UI 文案必须走 `tr()` + `src/utils/i18n.h` 绑定：英文源串是 E2E 断言目标，不得随意改动；新增/修改文案后跑 `lupdate` 更新 `languages/zh_CN.ts`
+6. UI 文案必须走 `tr()` + `src/utils/i18n.h` 绑定：英文源串是 `languages/zh_CN.ts` 的翻译键，不得随意改动（Qt 测试只断言未翻译文案）；新增/修改文案后跑 `lupdate` 更新 `languages/zh_CN.ts`
+7. 测试只写 Qt Test（`tests/unit` / `tests/ui`）；提交前至少跑 `ctest --output-on-failure`
 
-## 最新变更（2026-12-05）：多语言支持（英文 / 简体中文）
+## 最新变更（2026-12-05）：Qt Test 测试层（TODO ④）
+
+> 详细条目见 [changelog.md](./changelog.md) 顶部；用法与手工清单见 [best-practices/testing.md](./best-practices/testing.md)
+
+- **替换 PowerShell E2E**：删除四个 `tests/*.ps1` + `seed.ps1` / `make_fixtures.ps1` / `tests/fixtures`，测试层改为 **Qt Test + CTest**（8 个条目：6 个纯单元测试 + `tst_ui` 的 SettingsPage / MainWindow 两个类）
+- **CMake**：`cmake_minimum_required(3.21)`；`SM_TESTS` Debug 默认 ON / Release 默认 OFF；ON 时 `find_package(Qt6 Test)` + `enable_testing()` + `add_subdirectory(tests)`；CI `-DSM_TESTS=ON` + 打包前 `ctest` 门禁，Assemble 过滤 `tests/tests_tmp/Testing`
+- **测试隔离**：每个测试注入临时配置目录（`ConfigManager(configDir)` / `RecentUsageStore::load(path, dir)`），fixture 用 `QTemporaryDir`；UI 测试以 `QT_QPA_PLATFORM=offscreen` 运行，Qt DLL / MinGW 运行库 / `qoffscreen.dll` 由 `sm_add_test()` 部署；`tests/run_test.cmake` 解决 Windows 下 QtTest 日志被 CTest 重定向后为空的问题
+- **生产 seams**：`FileDialogHelper::setDirectoryPicker()`（测试注入目录选择）、控件 `objectName`、`checkLibraryStructure` 拆到 `src/core/librarystructure.*`（`structureMessage` 留在 UI 保留翻译上下文）
+- **顺带修复**：`ConfigManager::addLibrary()` 的 canonical 查重改为大小写不敏感（与设置页 `toLower()` 校验一致；测试发现注释与实现不符）
+- **保留手工验收**：真实 exe 启动 / 托盘 / 全局热键 / 单实例 / 资源管理器中键选中 → `tests/README.md` 清单
+
+## 上一变更（2026-12-05）：多语言支持（英文 / 简体中文）
 
 > 详细条目见 [changelog.md](./changelog.md) 顶部；模块细节见 [modules/core-i18n.md](./modules/core-i18n.md)
 
@@ -18,7 +30,7 @@
 - **英文为源语言**：无 `en.qm`；`languages/zh_CN.ts`（168 条）经 `translations` 目标 lrelease 到 `<build>/language/zh_CN.qm`；`windeployqt --translations zh_CN` 同步 Qt 标准对话框翻译
 - **UI 文案机制**：`src/utils/i18n.h` 绑定（立即执行 + `LanguageChange` 重译，parent 到控件）；状态型文案走 `changeEvent`（MainWindow / ImagePreviewDialog / HotkeyCaptureButton）；托盘在 `languageChanged` 后手动重译
 - **不翻译**：产品名、配置键、热键串、日志、文件名/扩展名/大小单位、内部 `Recent` 键（显示名为 最近使用）
-- **测试**：seed 固定 `language=en` 保证 E2E 英文断言；手工 i18n 验证 49/49，四套 E2E 31/29/19/14 全过
+- **测试**：当时用 seed 固定 `language=en` 保证 E2E 英文断言（该层已于同日被 Qt Test 替换，见上）；手工 i18n 验证 49/49，四套 E2E 31/29/19/14 全过
 
 ## 历史变更快照（2026-10-25，六次会话任务）
 
@@ -109,6 +121,7 @@ Windows 桌面贴纸管理器，C++20 + Qt 6.10.1（Widgets），MinGW 构建，
 | 文档路径 | 优先级 | 内容描述 |
 |---|---|---|
 | [best-practices/development.md](./best-practices/development.md) | 参考 | 开发规范与踩坑（CMake/默认值/热路径） |
+| [best-practices/testing.md](./best-practices/testing.md) | 参考 | Qt Test / CTest：如何加测试、隔离规则、手工验收清单 |
 | [best-practices/deployment.md](./best-practices/deployment.md) | 参考 | 构建发布与 CI/CD（Inno Setup、release.yml） |
 
 ## 读取建议
@@ -133,6 +146,7 @@ Windows 桌面贴纸管理器，C++20 + Qt 6.10.1（Widgets），MinGW 构建，
 - 源码：`src/`（main.cpp、appinfo.h、core/、ui/、utils/）
 - 构建：`build/`（MinGW Makefiles）
 - 发布：`pkg.iss`（Inno Setup）、`release/`、`scripts/clean_release.py`
+- 文档：`README.md`（英文主文档）↔ `docs/README.zh.md`（中文），`docs/.ai/` 为 AI 上下文文档
 - 资源：`assets/`（st.ico、st.png、menu.qss、icon.rc）
 - 翻译：`languages/zh_CN.ts`（lupdate 源）→ `build/language/zh_CN.qm`（lrelease 目标）；运行时从 `<exe>/language` 加载
 - 第三方：`thirdparty/stb/`（stb_image.h、stb_image_resize2.h）

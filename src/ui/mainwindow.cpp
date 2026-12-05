@@ -1,5 +1,5 @@
 #include "mainwindow.h"
-#include <QFileDialog>
+#include "filedialoghelper.h"
 #include <QMessageBox>
 #include <QDebug>
 #include <QApplication>
@@ -45,7 +45,7 @@ MainWindow::MainWindow(ConfigManager *config, const LibraryConfig &libConfig, QW
             this, &MainWindow::onThumbnailLoaded);
 
     initUI();
-    m_recents.load(m_libConfig.path);
+    m_recents.load(m_libConfig.path, QFileInfo(m_config->getConfigPath()).absolutePath());
     m_recents.setLimit(m_eff.recentLimit);
     loadLibrary();
     m_searchTimer->setSingleShot(true);
@@ -153,6 +153,7 @@ QWidget *MainWindow::createCategoryPanel() {
     panel->setMinimumWidth(buttonSize + 20);
 
     m_categorySearchInput = new QLineEdit();
+    m_categorySearchInput->setObjectName("categorySearchInput");
     bindPlaceholder(m_categorySearchInput, [this] { return tr("Search..."); });
     m_categorySearchInput->setClearButtonEnabled(true);
     connect(m_categorySearchInput, &QLineEdit::textChanged, this, &MainWindow::onCategorySearchTextChanged);
@@ -178,6 +179,7 @@ QWidget *MainWindow::createStickerPanel() {
     layout->setContentsMargins(0, 0, 0, 0);
 
     m_searchInput = new QLineEdit();
+    m_searchInput->setObjectName("stickerSearchInput");
     bindPlaceholder(m_searchInput, [this] { return tr("Search..."); });
     m_searchInput->setClearButtonEnabled(true);
     connect(m_searchInput, &QLineEdit::textChanged, this, &MainWindow::onSearchTextChanged);
@@ -199,8 +201,8 @@ QWidget *MainWindow::createStickerPanel() {
 void MainWindow::loadLibrary() {
     QString libraryPath = m_libConfig.path;
     if (libraryPath.isEmpty() || !QDir(libraryPath).exists()) {
-        libraryPath = QFileDialog::getExistingDirectory(this, tr("Select Stickers Library"),
-            QDir::homePath(), QFileDialog::ShowDirsOnly | QFileDialog::DontUseNativeDialog);
+        libraryPath = FileDialogHelper::pickDirectory(this, tr("Select Stickers Library"),
+            QDir::homePath());
         if (libraryPath.isEmpty()) return;
         const QString oldPath = m_libConfig.path;
         m_libConfig.path = libraryPath;
@@ -214,7 +216,7 @@ void MainWindow::loadLibrary() {
             return;
         }
         m_config->saveConfig();
-        m_recents.load(m_libConfig.path);
+        m_recents.load(m_libConfig.path, QFileInfo(m_config->getConfigPath()).absolutePath());
         m_recents.setLimit(m_eff.recentLimit);
     }
     // loadLibrary 可能替换了失效路径（构造期标题用的是旧路径），以实际路径刷新
@@ -546,7 +548,7 @@ void MainWindow::logMemoryState(const char *reason) {
 void MainWindow::reloadLibrary() {
     qDebug() << "Reloading library...";
     if (m_library) {
-        m_recents.load(m_libConfig.path);
+        m_recents.load(m_libConfig.path, QFileInfo(m_config->getConfigPath()).absolutePath());
         m_recents.setLimit(m_eff.recentLimit);
         if (m_library->scanLibrary()) {
             populateCategories();

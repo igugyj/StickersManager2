@@ -58,7 +58,7 @@ LanguageManager::languageChanged → TrayIcon::retranslate()（QSystemTrayIcon �
 3. **分类键与显示名分离**：`CategoryButton` 内部键保持 `Recent`，显示名走翻译（最近使用）；分类搜索匹配显示名。
 4. **布尔下拉用 item data 判断**（`general`/`on`/`off`），`currentText()` 会随语言变化，不能用于持久化或比较。
 5. **不翻译**：产品名 `Stickers Manager`、配置键、热键字符串、日志消息、文件名/扩展名/大小单位（KB/MB）、内部 `Recent` 键。
-6. 英文源串必须保持精确：`tests/*.ps1` 的 E2E 断言依赖英文文案；改动后需同步测试与 `languages/zh_CN.ts`。
+6. 英文源串是 `languages/zh_CN.ts` 的翻译键，必须保持精确；改动后重跑 `lupdate`。Qt 测试只断言未翻译文案（产品名窗口标题、内部 `Recent` 键、枚举状态），因此不随语言变化。
 
 ## 翻译维护
 
@@ -80,9 +80,9 @@ cmake --build . --target translations -- -j8
 
 ## 测试
 
-- `tests/seed.ps1` 写入 `language=en`，保证中文 Windows 上 E2E 的英文文案断言稳定；新增测试同样应从 seed 启动。
+- 测试层是 Qt Test + CTest（`tests/`），不读真实配置：UI 测试用英文源串环境（不加载翻译器），断言只碰未翻译文案/枚举/属性。
 - 手工 i18n 验证（2026-12-05，49/49）：zh_CN 四设置页 / Recent 最近使用与右键菜单 / Qt 文件框与消息框；zh→en→zh 热切换；系统默认；未知 `fr`；删除 `zh_CN.qm` 回退英文 + 日志警告。
-- 回归：`test_structure_hint` 31/31、`test_addlib` 29/29、`test_reload_path` 19/19、`test_preview` 14/14。
+- 历史回归（PowerShell E2E，已于 2026-12-05 被 Qt Test 层替换）：`test_structure_hint` 31/31、`test_addlib` 29/29、`test_reload_path` 19/19、`test_preview` 14/14。
 
 ## 已知边界
 

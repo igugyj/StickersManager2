@@ -34,7 +34,7 @@ Base 页 show → 刷新双击目标下拉 + 重算设置热键冲突；Librarie
 - 共享组件**只**在 settingswidgets.h 定义，页面 include 绝不重声明
 - "Save & Reload" 后对话框保持打开
 - 首启模式：`SettingsDialog tmpDlg(&config, false, nullptr)` 模态，Accepted 后 loadSettings
-- 语言切换**不在下拉变化时立即生效**，只在 Save & Reload 后应用；英文源串不得为翻译便利改动（E2E 断言目标）
+- 语言切换**不在下拉变化时立即生效**，只在 Save & Reload 后应用；英文源串是 `zh_CN.ts` 的翻译键，不得为翻译便利改动（Qt 测试只断言未翻译文案）
 - Bool 覆盖项显示文本随语言重译，但 item data 固定 `general`/`on`/`off`，持久化与比较一律用 `currentData()`
 - 新增用户可见文案用 `tr()` + `src/utils/i18n.h` 绑定（详见 [core-i18n.md](./core-i18n.md)）
 

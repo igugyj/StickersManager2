@@ -85,11 +85,11 @@ StickersManager/
 
 - 全源 globbed：新文件重跑 cmake
 - 无 `.ui` 文件：UI 全 C++ 代码；AUTOMOC/AUTORCC/AUTOUIC ON
-- i18n：用户可见文案 `tr()` + `src/utils/i18n.h` 绑定；改文案后 `lupdate` → 翻译 → 构建（英文源串保持精确，E2E 依赖）
+- i18n：用户可见文案 `tr()` + `src/utils/i18n.h` 绑定；改文案后 `lupdate` → 翻译 → 构建（英文源串是翻译键，须保持精确）
 - header-only 工具：`static` 函数（每 TU 一份）
 - 线程→GUI 通信：`notifyTray()` QueuedConnection
 - 版本手动 bump：`CHANGELOG.md` 顶部为单源 + 同步 `appinfo.h:7` / `pkg.iss`（`scripts/check_version.ps1` 强制三处一致），仅发布时
-- 无测试/CI 门禁/linter
+- 测试：Qt Test + CTest（Debug 默认开启，CI 打包前门禁），详见 [best-practices/testing.md](../best-practices/testing.md)
 
 ## 已知问题
 

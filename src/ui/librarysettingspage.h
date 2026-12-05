@@ -5,6 +5,8 @@
 #include <QVector>
 #include <QString>
 
+#include "librarystructure.h"
+
 class ConfigManager;
 struct LibraryConfig;
 class QVBoxLayout;
@@ -17,20 +19,6 @@ class QLabel;
 class QTableWidget;
 template <typename T> class QFutureWatcher;
 class HotkeyCaptureButton;
-
-// 卡片结构检查结果（TODO ②：路径无效/无类目/无图片时卡片挂黄字提示）。
-// 只保存枚举状态，提示文案在 UI 线程按当前语言渲染（语言切换可重绘）。
-enum class StructureStatus {
-    Ok,
-    MissingFolder,
-    NoCategories,
-    NoImages,
-};
-
-struct StructureCheck {
-    QString path;     // 检查时的路径（finished 里比对，防过期结果）
-    StructureStatus status = StructureStatus::Ok; // Ok = 结构正常（不显示提示）
-};
 
 // 统计原始数据：在 UI 线程格式化，语言切换时用同一份数据重新渲染。
 struct LibraryStatsItem {

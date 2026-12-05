@@ -57,8 +57,10 @@ SettingsDialog::SettingsDialog(ConfigManager *config, bool keepOpenOnSave, QWidg
     });
 
     auto *saveBtn = new QPushButton;
+    saveBtn->setObjectName("saveButton");
     bindText(saveBtn, [this] { return tr("Save && Reload"); });
     auto *cancelBtn = new QPushButton;
+    cancelBtn->setObjectName("cancelButton");
     bindText(cancelBtn, [this] { return tr("Cancel"); });
 
     auto *btnLayout = new QHBoxLayout;

@@ -33,6 +33,8 @@ class ConfigManager : public QObject {
 
 public:
     explicit ConfigManager(QObject *parent = nullptr);
+    // 注入配置目录（空 = 现行为 <exe>/.stickersmanager）。测试用，避免读写真实用户配置。
+    explicit ConfigManager(const QString &configDir, QObject *parent = nullptr);
     ~ConfigManager();
 
     bool loadConfig();

@@ -12,7 +12,7 @@
 
 - 新文案一律 `tr()` + `src/utils/i18n.h` 绑定（`bindText/bindTitle/bindToolTip/bindPlaceholder/bindWindowTitle/bindTabText/makeBoundLabel`）：C++ 构造的文案不会自动重译
 - 动态/状态型文案在 `changeEvent(QEvent::LanguageChange)` 中刷新（参考 MainWindow / ImagePreviewDialog / HotkeyCaptureButton）
-- 英文源串保持精确：E2E 脚本断言英文；改动需同步 `languages/zh_CN.ts` 与测试
+- 英文源串是 `zh_CN.ts` 的翻译键，保持精确；改动需重跑 `lupdate`（Qt 测试只断言未翻译文案）
 - 流程：改文案 → `lupdate src -ts languages/zh_CN.ts -locations none` → 补翻译 → 构建（`translations` 目标自动 lrelease）
 - 不翻译：产品名、配置键、热键串、日志、文件名/扩展名/大小单位、内部 `Recent` 键
 - 详见 [modules/core-i18n.md](../modules/core-i18n.md)

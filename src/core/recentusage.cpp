@@ -12,7 +12,7 @@
 #include <QDateTime>
 #include <algorithm>
 
-void RecentUsageStore::load(const QString &libraryPath) {
+void RecentUsageStore::load(const QString &libraryPath, const QString &configDir) {
     m_entries.clear();
     m_filePath.clear();
 
@@ -20,8 +20,10 @@ void RecentUsageStore::load(const QString &libraryPath) {
         return;
 
     QString hash = QCryptographicHash::hash(libraryPath.toUtf8(), QCryptographicHash::Md5).toHex();
-    QString configDir = QCoreApplication::applicationDirPath() + "/.stickersmanager";
-    m_filePath = configDir + "/recent_" + hash + ".json";
+    const QString baseDir = configDir.isEmpty()
+        ? QCoreApplication::applicationDirPath() + "/.stickersmanager"
+        : configDir;
+    m_filePath = QDir(baseDir).filePath("recent_" + hash + ".json");
 
     QFile file(m_filePath);
     if (!file.open(QIODevice::ReadOnly))

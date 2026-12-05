@@ -1,4 +1,4 @@
-cmake_minimum_required(VERSION 3.16)
+cmake_minimum_required(VERSION 3.21)
 project(StickersManager)
 
 # 单配置生成器必须给出构建类型，留空会让各目标拿到空值。默认 Debug（沿用旧命令行习惯）。
@@ -24,6 +24,17 @@ message(STATUS "CONSOLE = ${CONSOLE}")
 if (CONSOLE)
     add_compile_definitions(CONSOLE)
 endif ()
+
+# ====================== 测试开关 ======================
+# Qt Test 层：Debug 默认 ON，Release 默认 OFF；CI 显式 -DSM_TESTS=ON 并跑 ctest 门禁。
+if (NOT DEFINED SM_TESTS)
+    if (CMAKE_BUILD_TYPE STREQUAL "Debug")
+        set(SM_TESTS ON)
+    else ()
+        set(SM_TESTS OFF)
+    endif ()
+endif ()
+message(STATUS "SM_TESTS = ${SM_TESTS}")
 
 # 启用 Unicode 模式（Windows 平台）
 if (WIN32)
@@ -65,6 +76,11 @@ find_package(Qt6 COMPONENTS
         Network
         LinguistTools
         REQUIRED)
+
+if (SM_TESTS)
+    find_package(Qt6 COMPONENTS Test REQUIRED)
+    enable_testing()
+endif ()
 FILE(GLOB_RECURSE SOURCE_FILES "./src/*.cpp")
 FILE(GLOB_RECURSE HEADER_FILES "./src/*.h")
 FILE(GLOB_RECURSE HPP_FILES "./src/*.hpp")
@@ -162,4 +178,8 @@ if (WIN32 AND NOT DEFINED CMAKE_TOOLCHAIN_FILE)
     else()
         message(WARNING "windeployqt not found, skipping Qt auto-deployment")
     endif()
+endif()
+
+if (SM_TESTS)
+    add_subdirectory(tests)
 endif()
