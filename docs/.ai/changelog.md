@@ -4,6 +4,27 @@
 
 ---
 
+## [2026-12-05]
+
+### 功能：多语言支持（英文 / 简体中文，运行时切换）
+
+- **需求与拍板**：默认跟随系统、用户设置优先、设置项放 Base、显示支持语言、目前仅英文/中文、英文兜底；源文件在根目录 `languages/`，构建输出 `<build>/language/`；切换在 Save & Reload 时生效（不随下拉立即变）；不引入 `QFileSystemWatcher`；产品名/配置键/热键串/日志/文件名/大小单位/内部 `Recent` 键不翻译
+- **LanguageManager**（`src/core/languagemanager.h/.cpp`，单例）：
+  - 解析：`""` → `QLocale::system().uiLanguages()`（任一 `zh*` → `zh_CN`，否则 `en`）；`"en"` / `"zh_CN"` 显式；未知值 → 英文
+  - 加载：应用翻译器从 `<exe>/language`；Qt 翻译器先 `<exe>/translations` 再 `QLibraryInfo::TranslationsPath`，同时接受 `qtbase_<code>.qm`（Qt 安装包）与 `qt_<code>.qm`（windeployqt 部署的伞名，本次修复点）
+  - 兜底：应用 `.qm` 缺失/无效 → 英文 + 警告日志
+  - 热重载：`apply()` 仅在解析语言或 `.qm` mtime+size 戳变化时重装；`removeTranslator()` 后手动向顶层控件派发 `QEvent::LanguageChange`（Qt 不保证自动派发）；无文件监听
+- **调用点**：`main.cpp` 在重复实例提示前应用（提示本身本地化）；`AppController` 构造、首启模态后、`fullReload`、`applyChanges`；托盘在 `languageChanged` 后 `retranslate()`
+- **UI 接入**：新增 `src/utils/i18n.h`（`bindText/bindTitle/bindToolTip/bindPlaceholder/bindWindowTitle/bindTabText/makeBoundLabel`，回调立即执行 + LanguageChange 重跑，binding parent 到控件）；四个设置页、主窗口、类目/贴纸格、预览、热键录制、更新检查、启动锁提示全部接入；状态型文案用 `changeEvent`（MainWindow 的 Recent 显示名、ImagePreviewDialog 的 First/Last/加载态、HotkeyCaptureButton 录制态）；`CategoryButton` 内部分类键与显示名分离；`BoolCombo` 显示文本重译但 item data 固定 `general`/`on`/`off`
+- **配置与 UI**：`settings.json` 新增 `language`（默认 `""`，Base 页选“系统默认”时清除键）；Base 页首组语言下拉（系统默认 / English / 简体中文，语言名不翻译），Save & Reload 后生效
+- **构建**：`CMakeLists.txt` 引入 `LinguistTools`，新增 `translations` ALL 目标（`Qt6::lrelease` 把 `languages/zh_CN.ts` 编译到 `${CMAKE_BINARY_DIR}/language/zh_CN.qm`），exe 依赖该目标；`windeployqt --translations zh_CN` 部署 Qt 标准对话框翻译；翻译编辑是普通构建输入，无需重跑 cmake
+- **翻译目录**：`languages/zh_CN.ts` 168 条全部完成（lupdate 生成；lrelease 168 finished / 0 unfinished）；英文为源语言，无 `en.qm`
+- **测试与验收**：
+  - `tests/seed.ps1` 固定 `language=en`，保证中文 Windows 上四个 E2E 的英文文案断言稳定；`tests/README.md` 同步
+  - 手工 i18n 运行时验证 49/49：zh_CN 四设置页 / Recent 最近使用与右键菜单 / Qt 文件框与消息框（确定）；zh→en→zh 热切换；系统默认（en-US → 英文，保存后键被移除）；未知 `fr` → 英文；删除 `zh_CN.qm` → 英文 + 日志警告
+  - 回归：`test_structure_hint` 31/31、`test_addlib` 29/29、`test_reload_path` 19/19、`test_preview` 14/14
+- **文档**：`AGENTS.md` 新增 Internationalization 章节并同步构建/配置/目录/测试说明；TODO 首项标记完成；`docs/.ai` 同步（index、core-i18n、core-config、settings-json、ui-settings、ui-mainwindow、ui-tray、architecture、project-overview、development、quick-start、deployment）
+
 ## [2026-10-26]
 
 ### 功能：库结构不受支持 → 设置页卡片黄字提示（TODO #2）

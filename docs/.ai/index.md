@@ -7,10 +7,22 @@
 3. `MainWindow::m_eff` 缓存有效设置：新设置必须同时加进 `EffectiveSettings` 和 `refreshEffectiveSettings()`，滚动热路径（updateVisibleCells）只读 `m_eff`
 4. 两条运行时重载路径不可混淆：`fullReload`（托盘 Rescan，重建窗口+重扫库） vs `applyChanges`（设置 applied 信号，只更新配置不重扫）
 5. 任务完成后必须：清冗余 + 更新对应文档 + 写 changelog
+6. UI 文案必须走 `tr()` + `src/utils/i18n.h` 绑定：英文源串是 E2E 断言目标，不得随意改动；新增/修改文案后跑 `lupdate` 更新 `languages/zh_CN.ts`
 
-## 当前变更快照（2026-10-25，六次会话任务）
+## 最新变更（2026-12-05）：多语言支持（英文 / 简体中文）
 
-> 详细条目见 [changelog.md](./changelog.md) 顶部；待办规划见根目录 `TODO`
+> 详细条目见 [changelog.md](./changelog.md) 顶部；模块细节见 [modules/core-i18n.md](./modules/core-i18n.md)
+
+- **运行时热切换**：`LanguageManager`（`src/core/languagemanager.*`）管理应用翻译器 + Qt 标准对话框翻译器；Save & Reload 生效，无需重启；无 `QFileSystemWatcher`
+- **语言选择**：`settings.json` 新增 `language`（`""` = 跟随系统、`"en"`、`"zh_CN"`；未知值/缺失 `.qm` → 英文兜底并记日志）；Base 页首组下拉（系统默认 / English / 简体中文），选系统默认时清除键
+- **英文为源语言**：无 `en.qm`；`languages/zh_CN.ts`（168 条）经 `translations` 目标 lrelease 到 `<build>/language/zh_CN.qm`；`windeployqt --translations zh_CN` 同步 Qt 标准对话框翻译
+- **UI 文案机制**：`src/utils/i18n.h` 绑定（立即执行 + `LanguageChange` 重译，parent 到控件）；状态型文案走 `changeEvent`（MainWindow / ImagePreviewDialog / HotkeyCaptureButton）；托盘在 `languageChanged` 后手动重译
+- **不翻译**：产品名、配置键、热键串、日志、文件名/扩展名/大小单位、内部 `Recent` 键（显示名为 最近使用）
+- **测试**：seed 固定 `language=en` 保证 E2E 英文断言；手工 i18n 验证 49/49，四套 E2E 31/29/19/14 全过
+
+## 历史变更快照（2026-10-25，六次会话任务）
+
+> 详细条目见 [changelog.md](./changelog.md)；待办规划见根目录 `TODO`
 
 1. **CMake 配置现代化 + 锁文件区分**（参照 Pelr）
    - `cmake_minimum_required` 3.5→3.16；`CMAKE_BUILD_TYPE` 未设默认 Debug；配置期 `message(STATUS)` 日志（构建类型/编译器/CONSOLE）
@@ -53,7 +65,7 @@
 
 ## 项目类型
 
-Windows 桌面贴纸管理器，C++20 + Qt 6.10.1（Widgets），MinGW 构建，单实例托盘应用，本地文件夹即贴纸库。
+Windows 桌面贴纸管理器，C++20 + Qt 6.10.1（Widgets），MinGW 构建，单实例托盘应用，本地文件夹即贴纸库；内置英文 / 简体中文界面（默认跟随系统，英文兜底）。
 
 ## 文档结构（按优先级从高到低）
 
@@ -80,6 +92,7 @@ Windows 桌面贴纸管理器，C++20 + Qt 6.10.1（Widgets），MinGW 构建，
 | [modules/core-image.md](./modules/core-image.md) | 4 | 图片加载（stb/QImageReader）、缩略图缓存、GIF 动画 |
 | [modules/core-input.md](./modules/core-input.md) | 4 | 全局热键（Win32 hook）、键码映射 |
 | [modules/core-recent.md](./modules/core-recent.md) | 4 | 最近使用记录（Recent 分类） |
+| [modules/core-i18n.md](./modules/core-i18n.md) | 4 | LanguageManager、i18n 绑定、翻译构建与语言切换 |
 | [modules/ui-mainwindow.md](./modules/ui-mainwindow.md) | 4 | MainWindow 布局、滚动虚拟化、搜索、单元格 |
 | [modules/ui-settings.md](./modules/ui-settings.md) | 4 | SettingsDialog 四标签页、设置页组件 |
 | [modules/ui-tray.md](./modules/ui-tray.md) | 4 | 托盘图标、菜单、通知 |
@@ -100,9 +113,9 @@ Windows 桌面贴纸管理器，C++20 + Qt 6.10.1（Widgets），MinGW 构建，
 
 ## 读取建议
 
-1. changelog 尾部最新条目 → 项目现状
+1. changelog 顶部最新条目 → 项目现状
 2. core/ 三篇 → 理解底座
-3. 按任务点读 modules/、config/
+3. 按任务点读 modules/、config/（改 UI 文案先看 modules/core-i18n.md）
 4. 规范类 best-practices/ 按需查
 
 ## 文档更新规则
@@ -111,6 +124,7 @@ Windows 桌面贴纸管理器，C++20 + Qt 6.10.1（Widgets），MinGW 构建，
 - 架构变化 → architecture.md
 - 模块增改 → 对应 modules/*.md
 - 配置变化 → 对应 config/*.md
+- 多语言/用户可见文案变化 → modules/core-i18n.md（并跑 lupdate 更新 languages/zh_CN.ts）
 - **每次任务完成后必须更新 changelog.md，记录本次变更**
 
 ## 关键路径
@@ -120,7 +134,8 @@ Windows 桌面贴纸管理器，C++20 + Qt 6.10.1（Widgets），MinGW 构建，
 - 构建：`build/`（MinGW Makefiles）
 - 发布：`pkg.iss`（Inno Setup）、`release/`、`scripts/clean_release.py`
 - 资源：`assets/`（st.ico、st.png、menu.qss、icon.rc）
+- 翻译：`languages/zh_CN.ts`（lupdate 源）→ `build/language/zh_CN.qm`（lrelease 目标）；运行时从 `<exe>/language` 加载
 - 第三方：`thirdparty/stb/`（stb_image.h、stb_image_resize2.h）
-- 版本：`src/appinfo.h:7`（当前 `v2.10.0`，带 `v` 前缀；与 `CHANGELOG.md` 顶部、`pkg.iss` 三处须一致，`scripts/check_version.ps1` 强制校验）
+- 版本：`src/appinfo.h:7`（当前 `v2.10.1`，带 `v` 前缀；与 `CHANGELOG.md` 顶部、`pkg.iss` 三处须一致，`scripts/check_version.ps1` 强制校验）
 - 运行时配置：`[EXE_DIR]/.stickersmanager/`（config.json、settings.json、recent_*.json）
 - 日志：`log/log.log`（相对工作目录）

@@ -8,6 +8,15 @@
 4. 设置页（General 或 Libraries）加控件，用 `settingswidgets.h` 共享组件
 5. 库级可覆盖项：加 `getEffectiveXxx(lib)` 走 `effVal()`
 
+## 用户可见文案（i18n）
+
+- 新文案一律 `tr()` + `src/utils/i18n.h` 绑定（`bindText/bindTitle/bindToolTip/bindPlaceholder/bindWindowTitle/bindTabText/makeBoundLabel`）：C++ 构造的文案不会自动重译
+- 动态/状态型文案在 `changeEvent(QEvent::LanguageChange)` 中刷新（参考 MainWindow / ImagePreviewDialog / HotkeyCaptureButton）
+- 英文源串保持精确：E2E 脚本断言英文；改动需同步 `languages/zh_CN.ts` 与测试
+- 流程：改文案 → `lupdate src -ts languages/zh_CN.ts -locations none` → 补翻译 → 构建（`translations` 目标自动 lrelease）
+- 不翻译：产品名、配置键、热键串、日志、文件名/扩展名/大小单位、内部 `Recent` 键
+- 详见 [modules/core-i18n.md](../modules/core-i18n.md)
+
 ## 源文件管理
 
 - 新 `.cpp/.h/.hpp` 加进 `src/` 后**必须重跑 `cmake ..`**（FILE(GLOB_RECURSE) 只在新配置时纳入）
