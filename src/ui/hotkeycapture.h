@@ -7,6 +7,7 @@
 class GlobalInputListener;
 class QKeyEvent;
 class QHideEvent;
+class QEvent;
 
 class HotkeyCaptureButton : public QPushButton {
     Q_OBJECT
@@ -26,6 +27,7 @@ signals:
 protected:
     void keyPressEvent(QKeyEvent *event) override;
     void hideEvent(QHideEvent *event) override;
+    void changeEvent(QEvent *event) override;
 
 private:
     void startRecording();

@@ -63,6 +63,7 @@ find_package(Qt6 COMPONENTS
         Widgets
         Concurrent
         Network
+        LinguistTools
         REQUIRED)
 FILE(GLOB_RECURSE SOURCE_FILES "./src/*.cpp")
 FILE(GLOB_RECURSE HEADER_FILES "./src/*.h")
@@ -95,6 +96,31 @@ target_link_libraries(${PROJECT_NAME}
         Qt::Concurrent
         Qt::Network
 )
+
+# ====================== 翻译文件 ======================
+# 仓库根目录 languages/*.ts（lupdate 维护）→ 输出到 <build>/language/*.qm。
+# exe 本身就在 <build>/，开发构建直接可加载；CI 的 Assemble 步骤整目录搬进
+# build/Release，pkg.iss 的 release\* 递归打包会自动带上。
+set(TS_FILES
+        ${CMAKE_CURRENT_SOURCE_DIR}/languages/zh_CN.ts
+)
+set(QM_OUTPUT_DIR ${CMAKE_CURRENT_BINARY_DIR}/language)
+set(QM_FILES "")
+foreach (TS_FILE ${TS_FILES})
+    get_filename_component(TS_NAME ${TS_FILE} NAME_WE)
+    set(QM_FILE ${QM_OUTPUT_DIR}/${TS_NAME}.qm)
+    add_custom_command(
+            OUTPUT ${QM_FILE}
+            COMMAND ${CMAKE_COMMAND} -E make_directory ${QM_OUTPUT_DIR}
+            COMMAND $<TARGET_FILE:Qt6::lrelease> ${TS_FILE} -qm ${QM_FILE}
+            DEPENDS ${TS_FILE}
+            COMMENT "lrelease ${TS_NAME}.ts -> language/${TS_NAME}.qm"
+            VERBATIM
+    )
+    list(APPEND QM_FILES ${QM_FILE})
+endforeach ()
+add_custom_target(translations ALL DEPENDS ${QM_FILES})
+add_dependencies(${PROJECT_NAME} translations)
 # 设置包含目录
 target_include_directories(${PROJECT_NAME} PRIVATE
         src
@@ -130,7 +156,7 @@ if (WIN32 AND NOT DEFINED CMAKE_TOOLCHAIN_FILE)
     find_program(WINDEPLOYQT windeployqt PATHS ${CMAKE_PREFIX_PATH}/bin NO_DEFAULT_PATH)
     if(WINDEPLOYQT)
         add_custom_command(TARGET ${PROJECT_NAME} POST_BUILD
-            COMMAND ${WINDEPLOYQT} --no-translations $<TARGET_FILE:${PROJECT_NAME}>
+            COMMAND ${WINDEPLOYQT} --translations zh_CN $<TARGET_FILE:${PROJECT_NAME}>
             COMMENT "Deploying Qt runtime libraries via windeployqt..."
         )
     else()

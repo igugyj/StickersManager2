@@ -46,13 +46,13 @@ TrayIcon::TrayIcon(QObject *parent)
 
     menu = new CustomMenu();
 
-    showSubMenu = new CustomMenu("Show");
-    action_settings = new QAction("Settings", this);
-    action_rescan = new QAction("Rescan", this);
-    QAction *action_openPath = new QAction("Open App Dir", this);
-    QAction *exitAction = new QAction("Exit", this);
+    showSubMenu = new CustomMenu();
+    action_settings = new QAction(this);
+    action_rescan = new QAction(this);
+    action_openPath = new QAction(this);
+    action_exit = new QAction(this);
 
-    connect(exitAction, &QAction::triggered, []()
+    connect(action_exit, &QAction::triggered, []()
             { QCoreApplication::quit(); });
 
     connect(action_openPath, &QAction::triggered, []()
@@ -63,10 +63,21 @@ TrayIcon::TrayIcon(QObject *parent)
     menu->addMenu(showSubMenu);
     menu->addActions({action_rescan, action_settings, action_openPath});
     menu->addSeparator();
-    menu->addAction(exitAction);
+    menu->addAction(action_exit);
+
+    retranslate();
 
     this->setContextMenu(menu);
     this->show();
+}
+
+void TrayIcon::retranslate()
+{
+    showSubMenu->setTitle(tr("Show"));
+    action_settings->setText(tr("Settings"));
+    action_rescan->setText(tr("Rescan"));
+    action_openPath->setText(tr("Open App Dir"));
+    action_exit->setText(tr("Exit"));
 }
 
 void TrayIcon::updateShowMenu(const QVector<LibraryConfig> &libraries)

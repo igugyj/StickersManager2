@@ -14,6 +14,7 @@
 #include <psapi.h>
 #include "tray.h"
 #include "custommenu.h"
+#include "i18n.h"
 
 // 进程 private bytes / working set（[mem] 埋点：字节层是否真的回落）
 static void processMemoryUsage(qint64 *privateBytes, qint64 *workingSet)
@@ -119,6 +120,8 @@ void MainWindow::initUI() {
     if (m_eff.alwaysOnTop)
         flags |= Qt::WindowStaysOnTopHint;
     setWindowFlags(flags);
+    // 标题跟随库路径，品牌名不翻译；语言切换时重新求值（路径本身不变）
+    bindWindowTitle(this, [this] { return windowTitleText(); });
 
     QWidget *centralWidget = new QWidget(this);
     setCentralWidget(centralWidget);
@@ -135,6 +138,11 @@ void MainWindow::initUI() {
     connect(escShortcut, &QShortcut::activated, this, &MainWindow::hide);
 }
 
+QString MainWindow::windowTitleText() const
+{
+    return QStringLiteral("Stickers Manager - ") + QFileInfo(m_libConfig.path).fileName();
+}
+
 QWidget *MainWindow::createCategoryPanel() {
     QWidget *panel = new QWidget();
     QVBoxLayout *layout = new QVBoxLayout(panel);
@@ -145,7 +153,7 @@ QWidget *MainWindow::createCategoryPanel() {
     panel->setMinimumWidth(buttonSize + 20);
 
     m_categorySearchInput = new QLineEdit();
-    m_categorySearchInput->setPlaceholderText("Search...");
+    bindPlaceholder(m_categorySearchInput, [this] { return tr("Search..."); });
     m_categorySearchInput->setClearButtonEnabled(true);
     connect(m_categorySearchInput, &QLineEdit::textChanged, this, &MainWindow::onCategorySearchTextChanged);
     layout->addWidget(m_categorySearchInput);
@@ -170,7 +178,7 @@ QWidget *MainWindow::createStickerPanel() {
     layout->setContentsMargins(0, 0, 0, 0);
 
     m_searchInput = new QLineEdit();
-    m_searchInput->setPlaceholderText("Search...");
+    bindPlaceholder(m_searchInput, [this] { return tr("Search..."); });
     m_searchInput->setClearButtonEnabled(true);
     connect(m_searchInput, &QLineEdit::textChanged, this, &MainWindow::onSearchTextChanged);
     layout->addWidget(m_searchInput);
@@ -191,8 +199,8 @@ QWidget *MainWindow::createStickerPanel() {
 void MainWindow::loadLibrary() {
     QString libraryPath = m_libConfig.path;
     if (libraryPath.isEmpty() || !QDir(libraryPath).exists()) {
-        libraryPath = QFileDialog::getExistingDirectory(this, "Select Stickers Library", QDir::homePath(),
-            QFileDialog::ShowDirsOnly | QFileDialog::DontUseNativeDialog);
+        libraryPath = QFileDialog::getExistingDirectory(this, tr("Select Stickers Library"),
+            QDir::homePath(), QFileDialog::ShowDirsOnly | QFileDialog::DontUseNativeDialog);
         if (libraryPath.isEmpty()) return;
         const QString oldPath = m_libConfig.path;
         m_libConfig.path = libraryPath;
@@ -200,8 +208,8 @@ void MainWindow::loadLibrary() {
         // canonical 查重。返回 false = 挑中的文件夹已是现有库
         if (!m_config->addLibrary(m_libConfig)) {
             m_libConfig.path = oldPath; // 回退，避免本窗口与配置指向不同路径
-            QMessageBox::warning(this, "Library Already Exists",
-                QString("\"%1\" is already one of your libraries.\nPick a different folder.")
+            QMessageBox::warning(this, tr("Library Already Exists"),
+                tr("\"%1\" is already one of your libraries.\nPick a different folder.")
                     .arg(QDir(libraryPath).dirName()));
             return;
         }
@@ -209,6 +217,8 @@ void MainWindow::loadLibrary() {
         m_recents.load(m_libConfig.path);
         m_recents.setLimit(m_eff.recentLimit);
     }
+    // loadLibrary 可能替换了失效路径（构造期标题用的是旧路径），以实际路径刷新
+    setWindowTitle(windowTitleText());
     if (m_library->setLibraryPath(libraryPath)) {
         populateCategories();
     }
@@ -231,8 +241,12 @@ void MainWindow::populateCategories()
         m_categoryPanel->setMinimumWidth(buttonSize + 20);
     }
 
-    auto addCategoryButton = [&](const QString &categoryName, const QString &firstSticker, int count, bool showClock = false) {
+    auto addCategoryButton = [&](const QString &categoryName, const QString &firstSticker,
+                                 int count, bool showClock = false,
+                                 const QString &displayName = QString()) {
         CategoryButton *button = new CategoryButton(categoryName, buttonSize);
+        if (!displayName.isEmpty() && displayName != categoryName)
+            button->setDisplayName(displayName);
         button->setStickerCount(count);
         button->setShowName(m_eff.showCategoryName);
         button->setShowCount(m_eff.showCategoryCount);
@@ -259,7 +273,7 @@ void MainWindow::populateCategories()
     // or when the Recent feature is disabled (default or per-library override)
     QVector<QString> recentPaths = m_recents.paths();
     if (m_eff.recentEnabled && !recentPaths.isEmpty()) {
-        addCategoryButton(kRecentCategoryName, QString(), recentPaths.size(), true);
+        addCategoryButton(kRecentCategoryName, QString(), recentPaths.size(), true, tr("Recent"));
     }
 
     for (const QString &categoryName: categories.keys()) {
@@ -483,6 +497,19 @@ void MainWindow::showEvent(QShowEvent *event) {
     logMemoryState("shown");
 }
 
+void MainWindow::changeEvent(QEvent *event) {
+    if (event->type() == QEvent::LanguageChange) {
+        // Recent 的内部 key 固定为 "Recent"，只刷新显示名；其余按钮的显示名就是类目名
+        for (auto it = m_categoryButtons.begin(); it != m_categoryButtons.end(); ++it) {
+            if (it.value() == kRecentCategoryName)
+                it.key()->setDisplayName(tr("Recent"));
+        }
+        // 类目搜索按显示名匹配，语言切换后按当前筛选文本重新应用
+        onCategorySearchTextChanged(m_categorySearchInput->text());
+    }
+    QMainWindow::changeEvent(event);
+}
+
 // 内存量化埋点：hide/show 时输出本窗口驻留明细（缩略图缓存、单元格 pixmap、GIF movie）
 void MainWindow::logMemoryState(const char *reason) {
     if (!m_thumbnailCache)
@@ -550,8 +577,8 @@ void MainWindow::onSearchTextChanged(const QString &text) {
 void MainWindow::onCategorySearchTextChanged(const QString &text) {
     for (auto it = m_categoryButtons.begin(); it != m_categoryButtons.end(); ++it) {
         CategoryButton *button = it.key();
-        QString categoryName = it.value();
-        if (text.isEmpty() || categoryName.contains(text, Qt::CaseInsensitive)) {
+        const QString displayName = button->displayName();
+        if (text.isEmpty() || displayName.contains(text, Qt::CaseInsensitive)) {
             button->show();
         } else {
             button->hide();
@@ -574,7 +601,7 @@ void MainWindow::onCategoryContextMenuRequested(const QPoint &pos) {
         return;
 
     CustomMenu menu(this);
-    QAction *clearAct = menu.addAction("Clear Recent Records");
+    QAction *clearAct = menu.addAction(tr("Clear Recent Records"));
     if (menu.exec(button->mapToGlobal(pos)) == clearAct) {
         m_recents.clear();
         populateCategories();
@@ -600,7 +627,7 @@ void MainWindow::onStickerMiddleClicked(const QString &filePath) {
     const QFileInfo fi(filePath);
     if (!fi.exists()) {
         qWarning() << "[MiddleClick] file does not exist:" << filePath;
-        TrayIcon::showMessage("Warning", "File not found: " + filePath);
+        TrayIcon::showMessage(tr("Warning"), tr("File not found: %1").arg(filePath));
         return;
     }
     const QString native = QDir::toNativeSeparators(fi.absoluteFilePath());

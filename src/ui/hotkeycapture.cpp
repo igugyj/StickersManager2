@@ -2,6 +2,7 @@
 #include "globalinputlistener.h"
 #include "convertcodetostring.hpp"
 
+#include <QEvent>
 #include <QKeyEvent>
 
 namespace {
@@ -12,7 +13,7 @@ constexpr int VK_BACKSPACE_KEY = 8;
 HotkeyCaptureButton::HotkeyCaptureButton(QWidget *parent)
     : QPushButton(parent)
 {
-    setToolTip("Click to record a hotkey (Esc: cancel, Backspace: clear)");
+    setToolTip(tr("Click to record a hotkey (Esc: cancel, Backspace: clear)"));
     setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
     connect(this, &QPushButton::clicked, this, [this]() {
         if (m_recording)
@@ -95,9 +96,9 @@ void HotkeyCaptureButton::stopRecording()
 void HotkeyCaptureButton::refreshText()
 {
     if (m_recording)
-        setText("Press hotkey... (Esc: cancel, Backspace: clear)");
+        setText(tr("Press hotkey... (Esc: cancel, Backspace: clear)"));
     else if (m_hotkey.isEmpty())
-        setText("None - click to set");
+        setText(tr("None - click to set"));
     else
         setText(m_hotkey);
 }
@@ -134,4 +135,13 @@ void HotkeyCaptureButton::hideEvent(QHideEvent *event)
 {
     stopRecording();
     QPushButton::hideEvent(event);
+}
+
+void HotkeyCaptureButton::changeEvent(QEvent *event)
+{
+    if (event->type() == QEvent::LanguageChange) {
+        setToolTip(tr("Click to record a hotkey (Esc: cancel, Backspace: clear)"));
+        refreshText();
+    }
+    QPushButton::changeEvent(event);
 }

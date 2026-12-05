@@ -4,6 +4,7 @@
 #include "basesettingspage.h"
 #include "aboutpage.h"
 #include "configmanager.h"
+#include "i18n.h"
 
 #include <QTabWidget>
 #include <QVBoxLayout>
@@ -13,7 +14,8 @@
 SettingsDialog::SettingsDialog(ConfigManager *config, bool keepOpenOnSave, QWidget *parent)
     : QDialog(parent), m_config(config), m_keepOpenOnSave(keepOpenOnSave)
 {
-    setWindowTitle("Settings");
+    setWindowTitle(QString());
+    bindWindowTitle(this, [this] { return tr("Settings"); });
     setMinimumSize(600, 500);
 
     Qt::WindowFlags flags = windowFlags() | Qt::WindowMaximizeButtonHint;
@@ -30,10 +32,14 @@ SettingsDialog::SettingsDialog(ConfigManager *config, bool keepOpenOnSave, QWidg
     m_basePage = new BaseSettingsPage(config, this);
     m_aboutPage = new AboutPage(config, this);
 
-    m_tabWidget->addTab(m_generalPage, "General");
-    m_tabWidget->addTab(m_libraryPage, "Libraries");
-    m_tabWidget->addTab(m_basePage, "Base");
-    m_tabWidget->addTab(m_aboutPage, "About");
+    m_tabWidget->addTab(m_generalPage, QString());
+    m_tabWidget->addTab(m_libraryPage, QString());
+    m_tabWidget->addTab(m_basePage, QString());
+    m_tabWidget->addTab(m_aboutPage, QString());
+    bindTabText(m_tabWidget, 0, [this] { return tr("General"); });
+    bindTabText(m_tabWidget, 1, [this] { return tr("Libraries"); });
+    bindTabText(m_tabWidget, 2, [this] { return tr("Base"); });
+    bindTabText(m_tabWidget, 3, [this] { return tr("About"); });
 
     layout->addWidget(m_tabWidget);
 
@@ -50,8 +56,10 @@ SettingsDialog::SettingsDialog(ConfigManager *config, bool keepOpenOnSave, QWidg
         }
     });
 
-    auto *saveBtn = new QPushButton("Save && Reload");
-    auto *cancelBtn = new QPushButton("Cancel");
+    auto *saveBtn = new QPushButton;
+    bindText(saveBtn, [this] { return tr("Save && Reload"); });
+    auto *cancelBtn = new QPushButton;
+    bindText(cancelBtn, [this] { return tr("Cancel"); });
 
     auto *btnLayout = new QHBoxLayout;
     btnLayout->addStretch();

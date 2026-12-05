@@ -23,8 +23,22 @@ public:
 private slots:
     void checkForUpdates();
 private:
+    enum class CheckState {
+        Unknown,
+        Hidden,
+        Checking,
+        UpToDate,
+        UpdateAvailable,
+        Error,
+    };
+
     void updateCheckStatus();
+    void renderCheckStatus();
+    void retranslateTargets();
+    void retranslateLanguageCombo();
+
     ConfigManager *m_config;
+    QComboBox *m_language;
     QComboBox *m_doubleClickTarget;
     QSpinBox *m_searchDelayMs;
     QSpinBox *m_thumbnailCacheSize;
@@ -35,6 +49,9 @@ private:
     QCheckBox *m_startWithWindows;
     QLabel *m_checkStatus;
     QPushButton *m_checkForUpdatesBtn;
+    CheckState m_checkState = CheckState::Unknown;
+    QString m_checkVersion;
+    QString m_checkError;
     void populateTargets();
 };
 

@@ -10,12 +10,14 @@
 #include "convertcodetostring.hpp"
 #include "checkupdate.hpp"
 #include "log.hpp"
+#include "languagemanager.h"
 
 AppController::AppController(ConfigManager &config, QObject *parent)
     : QObject(parent), m_config(config)
 {
     // 应用日志级别：settings.json 的 logLevel（空/未知 = 按构建类型的默认值）
     applyLogLevel();
+    applyLanguage();
     qDebug().noquote() << QString("StickersManager 启动 — 日志级别: %1（%2）")
                               .arg(logLevelToString(getLogLevel()))
                               .arg(defaultLogLevel() == LogLevel::Debug ? "Debug 构建" : "Release 构建");
@@ -27,6 +29,11 @@ AppController::AppController(ConfigManager &config, QObject *parent)
 void AppController::applyLogLevel()
 {
     setLogLevel(logLevelFromString(m_config.getLogLevel(), defaultLogLevel()));
+}
+
+void AppController::applyLanguage()
+{
+    LanguageManager::instance().apply(m_config.getLanguage());
 }
 
 void AppController::startup()
@@ -48,6 +55,7 @@ void AppController::startup()
         {
             m_config.loadSettings();
             applyLogLevel();
+            applyLanguage();
             applySettingsHotkey();
             libs = m_config.getLibraries();
         }
@@ -83,9 +91,8 @@ void AppController::createWindows(const QVector<LibraryConfig> &libs)
                 window->deleteLater();
                 continue;
             }
+            // 标题由 MainWindow 自己绑定（语言切换时自动刷新）
             m_windows[actualPath] = window;
-            QFileInfo dirInfo(actualPath);
-            window->setWindowTitle("Stickers Manager - " + dirInfo.fileName());
             window->hide();
         }
     }
@@ -186,6 +193,7 @@ void AppController::fullReload()
 {
     m_config.loadSettings();
     applyLogLevel();
+    applyLanguage();
     applySettingsHotkey();
     auto libs = m_config.getLibraries();
     removeStaleWindows(libs);
@@ -201,6 +209,7 @@ void AppController::applyChanges()
 {
     m_config.loadSettings();
     applyLogLevel();
+    applyLanguage();
     applySettingsHotkey();
     auto libs = m_config.getLibraries();
     removeStaleWindows(libs);
@@ -264,6 +273,9 @@ void AppController::toggleSettings()
 
 void AppController::setupTray()
 {
+    connect(&LanguageManager::instance(), &LanguageManager::languageChanged,
+            TrayIcon::instance(), [](const QString &) { TrayIcon::instance()->retranslate(); });
+
     connect(TrayIcon::instance()->showSubMenu, &QMenu::triggered, this, &AppController::onShowMenuTriggered);
 
     connect(TrayIcon::instance(), &TrayIcon::activated, this, &AppController::onTrayActivated);

@@ -7,6 +7,8 @@
 #include "hotkeycapture.h"
 #include "convertcodetostring.hpp"
 #include "settingswidgets.h"
+#include "languagemanager.h"
+#include "i18n.h"
 
 #include <QComboBox>
 #include <QFormLayout>
@@ -91,17 +93,41 @@ BaseSettingsPage::BaseSettingsPage(ConfigManager *config, QWidget *parent)
     auto *content = new QWidget;
     auto *contentLayout = new QVBoxLayout(content);
 
-    auto *trayGroup = new QGroupBox("Tray");
+    // --- Language ---
+    auto *languageGroup = new QGroupBox;
+    bindTitle(languageGroup, [this] { return tr("Language"); });
+    auto *languageForm = new QFormLayout(languageGroup);
+    m_language = new WheelSafe<QComboBox>(this);
+    m_language->addItem(QString(), QString()); // System default (text translated below)
+    for (const auto &info : LanguageManager::supportedLanguages())
+        m_language->addItem(info.nativeName, info.code);
+    retranslateLanguageCombo();
+    int languageIndex = m_language->findData(config->getLanguage());
+    if (languageIndex < 0)
+        languageIndex = m_language->findData(LanguageManager::resolve(config->getLanguage()));
+    m_language->setCurrentIndex(languageIndex < 0 ? 0 : languageIndex);
+    m_language->setMinimumWidth(kSettingFieldMinWidth);
+    bindTranslation(m_language, [this] { retranslateLanguageCombo(); });
+    bindToolTip(m_language, [this] { return tr("Changes take effect after Save && Reload."); });
+    languageForm->addRow(makeBoundLabel(this, [this] { return tr("Display language:"); }),
+                         makeFieldRow(m_language, this));
+    contentLayout->addWidget(languageGroup);
+
+    auto *trayGroup = new QGroupBox;
+    bindTitle(trayGroup, [this] { return tr("Tray"); });
     auto *trayForm = new QFormLayout(trayGroup);
 
     m_doubleClickTarget = new WheelSafe<QComboBox>(this);
     populateTargets();
+    bindTranslation(m_doubleClickTarget, [this] { retranslateTargets(); });
 
-    trayForm->addRow("Double-click action:", m_doubleClickTarget);
+    trayForm->addRow(makeBoundLabel(this, [this] { return tr("Double-click action:"); }),
+                     m_doubleClickTarget);
     contentLayout->addWidget(trayGroup);
 
     // --- Performance ---
-    auto *perfGroup = new QGroupBox("Performance");
+    auto *perfGroup = new QGroupBox;
+    bindTitle(perfGroup, [this] { return tr("Performance"); });
     auto *perfForm = new QFormLayout(perfGroup);
     m_searchDelayMs = new WheelSafe<QSpinBox>(this);
     m_searchDelayMs->setRange(0, 5000);
@@ -112,12 +138,15 @@ BaseSettingsPage::BaseSettingsPage(ConfigManager *config, QWidget *parent)
     m_thumbnailCacheSize->setRange(10, 5000);
     m_thumbnailCacheSize->setValue(config->getThumbnailCacheSize());
     m_thumbnailCacheSize->setMinimumWidth(kSettingFieldMinWidth);
-    perfForm->addRow("Search Delay:", makeFieldRow(m_searchDelayMs, this));
-    perfForm->addRow("Thumbnail Cache Size:", makeFieldRow(m_thumbnailCacheSize, this));
+    perfForm->addRow(makeBoundLabel(this, [this] { return tr("Search Delay:"); }),
+                     makeFieldRow(m_searchDelayMs, this));
+    perfForm->addRow(makeBoundLabel(this, [this] { return tr("Thumbnail Cache Size:"); }),
+                     makeFieldRow(m_thumbnailCacheSize, this));
     contentLayout->addWidget(perfGroup);
 
     // --- Logging ---
-    auto *logGroup = new QGroupBox("Logging");
+    auto *logGroup = new QGroupBox;
+    bindTitle(logGroup, [this] { return tr("Logging"); });
     auto *logForm = new QFormLayout(logGroup);
     m_logLevel = new WheelSafe<QComboBox>(this);
     m_logLevel->addItem("Debug", "Debug");
@@ -126,8 +155,9 @@ BaseSettingsPage::BaseSettingsPage(ConfigManager *config, QWidget *parent)
     m_logLevel->addItem("Critical", "Critical");
     m_logLevel->addItem("Fatal", "Fatal");
     m_logLevel->setMinimumWidth(kSettingFieldMinWidth);
-    m_logLevel->setToolTip(
-        "Default: Debug for Debug builds, Warning for Release builds.");
+    bindToolTip(m_logLevel, [this] {
+        return tr("Default: Debug for Debug builds, Warning for Release builds.");
+    });
     // 显示实际生效级别：settings.json 存了就用它，没存按构建类型推导
     const QString currentLevel = logLevelToString(
         logLevelFromString(config->getLogLevel(), defaultLogLevel()));
@@ -137,15 +167,19 @@ BaseSettingsPage::BaseSettingsPage(ConfigManager *config, QWidget *parent)
             break;
         }
     }
-    logForm->addRow("Log Level:", makeFieldRow(m_logLevel, this));
+    logForm->addRow(makeBoundLabel(this, [this] { return tr("Log Level:"); }),
+                    makeFieldRow(m_logLevel, this));
     contentLayout->addWidget(logGroup);
 
     // --- Hotkey（全局热键：打开/切换设置对话框，与库热键同一套检测系统） ---
-    auto *hotkeyGroup = new QGroupBox("Hotkey");
+    auto *hotkeyGroup = new QGroupBox;
+    bindTitle(hotkeyGroup, [this] { return tr("Hotkey"); });
     auto *hotkeyForm = new QFormLayout(hotkeyGroup);
     m_openSettingsEnabled = new QCheckBox(this);
     m_openSettingsEnabled->setChecked(config->getOpenSettingsHotkeyEnabled());
-    m_openSettingsEnabled->setToolTip("Show/hide the settings dialog with a global hotkey.");
+    bindToolTip(m_openSettingsEnabled, [this] {
+        return tr("Show/hide the settings dialog with a global hotkey.");
+    });
     m_openSettingsHotkey = new HotkeyCaptureButton(this);
     m_openSettingsHotkey->setHotkey(config->getOpenSettingsHotkey());
     // 双向冲突检测：本页与所有启用热键的库比较（库页侧同理会把设置热键算进去）
@@ -161,33 +195,44 @@ BaseSettingsPage::BaseSettingsPage(ConfigManager *config, QWidget *parent)
     });
     connect(m_openSettingsEnabled, &QCheckBox::toggled, this,
             [this] { refreshHotkeyConflict(); });
-    hotkeyForm->addRow("Enable:", m_openSettingsEnabled);
-    hotkeyForm->addRow("Open Settings:", m_openSettingsHotkey);
+    hotkeyForm->addRow(makeBoundLabel(this, [this] { return tr("Enable:"); }),
+                       m_openSettingsEnabled);
+    hotkeyForm->addRow(makeBoundLabel(this, [this] { return tr("Open Settings:"); }),
+                       m_openSettingsHotkey);
     contentLayout->addWidget(hotkeyGroup);
 
     // --- Startup ---
-    auto *startupGroup = new QGroupBox("Startup");
+    auto *startupGroup = new QGroupBox;
+    bindTitle(startupGroup, [this] { return tr("Startup"); });
     auto *startupForm = new QFormLayout(startupGroup);
     m_startWithWindows = new QCheckBox(this);
     m_startWithWindows->setChecked(config->getStartWithWindows());
-    m_startWithWindows->setToolTip("Adds a shortcut to the Windows Startup folder.");
-    startupForm->addRow("Start with Windows:", m_startWithWindows);
+    bindToolTip(m_startWithWindows, [this] {
+        return tr("Adds a shortcut to the Windows Startup folder.");
+    });
+    startupForm->addRow(makeBoundLabel(this, [this] { return tr("Start with Windows:"); }),
+                        m_startWithWindows);
     contentLayout->addWidget(startupGroup);
 
     // --- Update ---
-    auto *updateGroup = new QGroupBox("Update");
+    auto *updateGroup = new QGroupBox;
+    bindTitle(updateGroup, [this] { return tr("Update"); });
     auto *updateGroupLayout = new QVBoxLayout(updateGroup);
     auto *updateForm = new QFormLayout;
     updateGroupLayout->addLayout(updateForm);
     m_checkOnStartup = new QCheckBox(this);
     m_checkOnStartup->setChecked(config->getCheckForUpdatesOnStartup());
-    updateForm->addRow("Check for updates on startup:", m_checkOnStartup);
+    updateForm->addRow(makeBoundLabel(this, [this] {
+                           return tr("Check for updates on startup:");
+                       }),
+                       m_checkOnStartup);
 
     m_checkStatus = new QLabel(this);
     m_checkStatus->setWordWrap(true);
     m_checkStatus->setAlignment(Qt::AlignLeft | Qt::AlignVCenter);
     m_checkStatus->hide();
-    m_checkForUpdatesBtn = new QPushButton("Check for Updates", this);
+    m_checkForUpdatesBtn = new QPushButton(this);
+    bindText(m_checkForUpdatesBtn, [this] { return tr("Check for Updates"); });
     updateGroupLayout->addWidget(m_checkForUpdatesBtn);
     updateGroupLayout->addWidget(m_checkStatus);
     contentLayout->addWidget(updateGroup);
@@ -195,6 +240,8 @@ BaseSettingsPage::BaseSettingsPage(ConfigManager *config, QWidget *parent)
     connect(m_checkForUpdatesBtn, &QPushButton::clicked, this, &BaseSettingsPage::checkForUpdates);
 
     updateCheckStatus();
+    // 状态标签/更新检查结果按当前语言重绘；不重新发起网络请求。
+    bindTranslation(this, [this] { renderCheckStatus(); });
 
     contentLayout->addStretch();
 
@@ -204,8 +251,8 @@ BaseSettingsPage::BaseSettingsPage(ConfigManager *config, QWidget *parent)
 
 void BaseSettingsPage::populateTargets() {
     m_doubleClickTarget->clear();
-    m_doubleClickTarget->addItem("Show first library", "first-library");
-    m_doubleClickTarget->addItem("Show settings", "settings");
+    m_doubleClickTarget->addItem(tr("Show first library"), "first-library");
+    m_doubleClickTarget->addItem(tr("Show settings"), "settings");
 
     // add each library (data = stable library id)
     auto libs = m_config->getLibraries();
@@ -215,11 +262,10 @@ void BaseSettingsPage::populateTargets() {
             m_doubleClickTarget->addItem(name, QString::number(lib.id));
     }
 
-    // select current: id match first, then legacy dirName / full path
+    // select current: stable id match first, then legacy dirName / full path
     QString current = m_config->getDoubleClickTarget();
     for (int i = 0; i < m_doubleClickTarget->count(); ++i) {
         if (m_doubleClickTarget->itemData(i).toString() == current ||
-            m_doubleClickTarget->itemText(i) == current ||
             QFileInfo(current).fileName() == m_doubleClickTarget->itemText(i)) {
             m_doubleClickTarget->setCurrentIndex(i);
             break;
@@ -239,9 +285,31 @@ void BaseSettingsPage::refreshTargets() {
     }
 }
 
+void BaseSettingsPage::retranslateTargets() {
+    // Text is rebuilt from the translations, but the user's unsaved selection
+    // stays on the same stable data value.
+    refreshTargets();
+}
+
+void BaseSettingsPage::retranslateLanguageCombo() {
+    if (!m_language)
+        return;
+    const QString current = m_language->currentData().toString();
+    m_language->setItemText(0, tr("System default"));
+    // Native language names are intentionally never translated.
+    for (int i = 1; i < m_language->count(); ++i) {
+        const QString code = m_language->itemData(i).toString();
+        m_language->setItemText(i, LanguageManager::nativeName(code));
+    }
+    const int idx = m_language->findData(current);
+    if (idx >= 0)
+        m_language->setCurrentIndex(idx);
+}
+
 void BaseSettingsPage::updateCheckStatus() {
     if (!m_config->getCheckForUpdatesOnStartup()) {
-        m_checkStatus->hide();
+        m_checkState = CheckState::Hidden;
+        renderCheckStatus();
         return;
     }
 
@@ -249,35 +317,64 @@ void BaseSettingsPage::updateCheckStatus() {
 
     if (!r.success && r.error.isEmpty()) {
         // never checked yet (e.g. settings opened before the startup check finished)
+        m_checkState = CheckState::Checking;
+        renderCheckStatus();
         auto *checker = new UpdateChecker(this);
         connect(checker, &UpdateChecker::finished, this, [this, checker](bool, const QString &, const QString &) {
             checker->deleteLater();
             updateCheckStatus();
         });
         checker->check();
-        m_checkStatus->setText("Checking...");
-        m_checkStatus->setStyleSheet(QString());
-        m_checkStatus->show();
         return;
     }
 
-    if (!r.success) return; // silent on failure
+    if (!r.success) {
+        // silent on startup-check failure
+        m_checkState = CheckState::Hidden;
+        renderCheckStatus();
+        return;
+    }
 
-    bool newer = UpdateChecker::compareVersions(r.latestVersion, AppInfo::version()) > 0;
-    if (newer) {
-        m_checkStatus->setText("Update available: " + r.latestVersion);
+    m_checkVersion = r.latestVersion;
+    m_checkError.clear();
+    m_checkState = UpdateChecker::compareVersions(r.latestVersion, AppInfo::version()) > 0
+                       ? CheckState::UpdateAvailable
+                       : CheckState::UpToDate;
+    renderCheckStatus();
+}
+
+void BaseSettingsPage::renderCheckStatus() {
+    switch (m_checkState) {
+    case CheckState::Hidden:
+        m_checkStatus->hide();
+        return;
+    case CheckState::Checking:
+        m_checkStatus->setText(tr("Checking..."));
+        m_checkStatus->setStyleSheet(QString());
+        break;
+    case CheckState::UpdateAvailable:
+        m_checkStatus->setText(tr("Update available: %1").arg(m_checkVersion));
         m_checkStatus->setStyleSheet("color: orange;");
-    } else {
-        m_checkStatus->setText("You are running the latest version: " + AppInfo::version());
+        break;
+    case CheckState::UpToDate:
+        m_checkStatus->setText(
+            tr("You are running the latest version: %1").arg(AppInfo::version()));
         m_checkStatus->setStyleSheet("color: green;");
+        break;
+    case CheckState::Error:
+        m_checkStatus->setText(tr("Error: %1").arg(m_checkError));
+        m_checkStatus->setStyleSheet("color: red;");
+        break;
+    case CheckState::Unknown:
+        m_checkStatus->hide();
+        return;
     }
     m_checkStatus->show();
 }
 
 void BaseSettingsPage::checkForUpdates() {
-    m_checkStatus->setText("Checking...");
-    m_checkStatus->setStyleSheet(QString());
-    m_checkStatus->show();
+    m_checkState = CheckState::Checking;
+    renderCheckStatus();
     m_checkForUpdatesBtn->setEnabled(false);
 
     auto *checker = new UpdateChecker(this);
@@ -286,21 +383,22 @@ void BaseSettingsPage::checkForUpdates() {
         m_checkForUpdatesBtn->setEnabled(true);
 
         if (!success) {
-            m_checkStatus->setText("Error: " + error);
-            m_checkStatus->setStyleSheet("color: red;");
+            m_checkState = CheckState::Error;
+            m_checkError = error;
+            renderCheckStatus();
             return;
         }
 
         int cmp = UpdateChecker::compareVersions(latestVersion, AppInfo::version());
         if (cmp <= 0) {
-            QMessageBox::information(this, "Up to Date",
-                                     "You are running the latest version: " + AppInfo::version());
+            QMessageBox::information(this, tr("Up to Date"),
+                                     tr("You are running the latest version: %1")
+                                         .arg(AppInfo::version()));
         } else {
-            auto result = QMessageBox::question(this, "Update Available",
-                                                "Current version: " + AppInfo::version() +
-                                                    "\nLatest version: " +
-                                                    latestVersion +
-                                                    "\n\nOpen release page?",
+            auto result = QMessageBox::question(this, tr("Update Available"),
+                                                tr("Current version: %1\nLatest version: %2\n\n"
+                                                   "Open release page?")
+                                                    .arg(AppInfo::version(), latestVersion),
                                                 QMessageBox::Yes | QMessageBox::No);
             if (result == QMessageBox::Yes)
                 launch(AppInfo::repoUrl() + "/releases/tag/" + latestVersion);
@@ -315,6 +413,7 @@ void BaseSettingsPage::applyToConfig() {
     if (val.isEmpty())
         val = m_doubleClickTarget->currentText();
     m_config->setDoubleClickTarget(val);
+    m_config->setLanguage(m_language->currentData().toString());
     m_config->setSearchDelayMs(m_searchDelayMs->value());
     m_config->setThumbnailCacheSize(m_thumbnailCacheSize->value());
     // 与构建类型默认一致时不落盘，保持"默认跟随构建类型"的语义

@@ -65,6 +65,7 @@ protected:
     void resizeEvent(QResizeEvent *event) override;
     void hideEvent(QHideEvent *event) override;
     void showEvent(QShowEvent *event) override;
+    void changeEvent(QEvent *event) override;
 
 private slots:
     void onSearchTextChanged(const QString &text);
@@ -83,6 +84,7 @@ private slots:
 
 private:
     void initUI();
+    QString windowTitleText() const; // 品牌名不翻译，库目录名来自当前路径
     void logMemoryState(const char *reason); // 内存量化埋点（hide/show 时输出驻留明细）
     void refreshEffectiveSettings();
     QWidget *createCategoryPanel();

@@ -63,6 +63,7 @@ static QJsonObject defaultSettings() {
     s["checkForUpdatesOnStartup"] = true;
     s["startWithWindows"] = false;
     s["logLevel"] = QString(); // "" = 未设置，实际默认值按构建类型推导（log.cpp defaultLogLevel()）
+    s["language"] = QString(); // "" = 跟随系统；否则 "en"/"zh_CN"
     s["openSettingsHotkey"] = QString("Ctrl+I");
     s["openSettingsHotkeyEnabled"] = true;
     return s;
@@ -389,6 +390,18 @@ void ConfigManager::setLogLevel(const QString &v) {
         m_settings.remove("logLevel"); // "Auto"：清除键，回到构建类型默认
     else
         m_settings["logLevel"] = v;
+}
+
+QString ConfigManager::getLanguage() const {
+    // "" = 跟随系统；由 LanguageManager 解析
+    return m_settings["language"].toString();
+}
+
+void ConfigManager::setLanguage(const QString &v) {
+    if (v.isEmpty())
+        m_settings.remove("language"); // 跟随系统：清除键
+    else
+        m_settings["language"] = v;
 }
 
 QString ConfigManager::getOpenSettingsHotkey() const {

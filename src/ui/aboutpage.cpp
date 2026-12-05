@@ -3,6 +3,7 @@
 #include "configmanager.h"
 #include "launcher.hpp"
 #include "fsutil.hpp"
+#include "i18n.h"
 
 #include <QLabel>
 #include <QVBoxLayout>
@@ -26,28 +27,38 @@ AboutPage::AboutPage(ConfigManager *config, QWidget *parent)
     auto *content = new QWidget();
     auto *contentLayout = new QVBoxLayout(content);
 
-    auto *infoGroup = new QGroupBox("Application");
+    auto *infoGroup = new QGroupBox;
+    bindTitle(infoGroup, [this] { return tr("Application"); });
     auto *infoForm = new QFormLayout(infoGroup);
 
-    infoForm->addRow("Name:", new QLabel(AppInfo::name(), this));
-    infoForm->addRow("Version:", new QLabel(AppInfo::version(), this));
-    infoForm->addRow("Author:", new QLabel(AppInfo::author(), this));
-    infoForm->addRow("License:", new QLabel(AppInfo::license(), this));
+    infoForm->addRow(makeBoundLabel(this, [this] { return tr("Name:"); }),
+                     new QLabel(AppInfo::name(), this));
+    infoForm->addRow(makeBoundLabel(this, [this] { return tr("Version:"); }),
+                     new QLabel(AppInfo::version(), this));
+    infoForm->addRow(makeBoundLabel(this, [this] { return tr("Author:"); }),
+                     new QLabel(AppInfo::author(), this));
+    infoForm->addRow(makeBoundLabel(this, [this] { return tr("License:"); }),
+                     new QLabel(AppInfo::license(), this));
 
     auto *repoLink = new HightLabel(AppInfo::repoUrl(), this);
     repoLink->setCursor(Qt::PointingHandCursor);
     connect(repoLink, &QLabel::linkActivated, []() { launch(AppInfo::repoUrl()); });
-    infoForm->addRow("Repository:", repoLink);
+    infoForm->addRow(makeBoundLabel(this, [this] { return tr("Repository:"); }), repoLink);
 
-    auto *issuesLink = new HightLabel("issue", this);
+    auto *issuesLink = new HightLabel(QString(), this);
+    bindText(issuesLink, [this] {
+        return QStringLiteral("<a href='#' style='color: palette(highlight);'>%1</a>")
+            .arg(tr("issue"));
+    });
     issuesLink->setCursor(Qt::PointingHandCursor);
     connect(issuesLink, &QLabel::linkActivated, []() { launch(AppInfo::issuesUrl()); });
-    infoForm->addRow("issue:", issuesLink);
+    infoForm->addRow(makeBoundLabel(this, [this] { return tr("issue:"); }), issuesLink);
 
     contentLayout->addWidget(infoGroup);
 
     // Paths
-    auto *pathsGroup = new QGroupBox("Paths");
+    auto *pathsGroup = new QGroupBox;
+    bindTitle(pathsGroup, [this] { return tr("Paths"); });
     auto *pathsForm = new QFormLayout(pathsGroup);
 
     auto openLink = [](const QString &path) {
@@ -58,22 +69,24 @@ AboutPage::AboutPage(ConfigManager *config, QWidget *parent)
     auto *appPathLink = new HightLabel(appPath, this);
     appPathLink->setCursor(Qt::PointingHandCursor);
     connect(appPathLink, &QLabel::linkActivated, this, [appPath]() { launch(QFileInfo(appPath).absolutePath()); });
-    pathsForm->addRow("Executable:", appPathLink);
+    pathsForm->addRow(makeBoundLabel(this, [this] { return tr("Executable:"); }), appPathLink);
 
     QString cfgDir = QFileInfo(m_config->getConfigPath()).absolutePath();
     auto *cfgLink = new HightLabel(cfgDir, this);
     cfgLink->setCursor(Qt::PointingHandCursor);
     connect(cfgLink, &QLabel::linkActivated, this, [cfgDir]() { launch(cfgDir); });
-    pathsForm->addRow("Config folder:", cfgLink);
+    pathsForm->addRow(makeBoundLabel(this, [this] { return tr("Config folder:"); }), cfgLink);
 
     contentLayout->addWidget(pathsGroup);
 
     // Storage
-    auto *storageGroup = new QGroupBox("Storage");
+    auto *storageGroup = new QGroupBox;
+    bindTitle(storageGroup, [this] { return tr("Storage"); });
     auto *storageForm = new QFormLayout(storageGroup);
 
     qint64 appDirBytes = dirSize(QCoreApplication::applicationDirPath());
-    storageForm->addRow("App directory:", new QLabel(formatBytes(appDirBytes), this));
+    storageForm->addRow(makeBoundLabel(this, [this] { return tr("App directory:"); }),
+                        new QLabel(formatBytes(appDirBytes), this));
 
     qint64 libBytes = 0;
     auto libs = m_config->getLibraries();
@@ -82,7 +95,8 @@ AboutPage::AboutPage(ConfigManager *config, QWidget *parent)
         libBytes += dirSize(lib.path);
     }
     m_storageLabel = new QLabel(formatBytes(libBytes), this);
-    storageForm->addRow("Library files:", m_storageLabel);
+    storageForm->addRow(makeBoundLabel(this, [this] { return tr("Library files:"); }),
+                        m_storageLabel);
 
     contentLayout->addWidget(storageGroup);
 
