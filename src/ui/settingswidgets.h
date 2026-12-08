@@ -131,8 +131,12 @@ static QPushButton *makeInfoButton(const char *title, const char *text, QWidget 
     btn->setFixedSize(20, 20);
     btn->setFlat(true);
     btn->setCursor(Qt::PointingHandCursor);
-    QObject::connect(btn, &QPushButton::clicked, parent, [title, text]() {
-        QMessageBox::information(nullptr,
+    QObject::connect(btn, &QPushButton::clicked, parent, [parent, title, text]() {
+        // Parent the box to the dialog: the Settings window may carry
+        // Qt::WindowStaysOnTopHint, and a parentless modal box would open
+        // underneath it and block the whole app.
+        QWidget *owner = parent ? parent->window() : nullptr;
+        QMessageBox::information(owner,
                                  QCoreApplication::translate("App", title),
                                  QCoreApplication::translate("App", text));
     });

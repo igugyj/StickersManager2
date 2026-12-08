@@ -40,10 +40,12 @@ Base 页 show → 刷新双击目标下拉 + 重算设置热键冲突；Librarie
 - Bool 覆盖项显示文本随语言重译，但 item data 固定 `general`/`on`/`off`，持久化与比较一律用 `currentData()`
 - **Appearance / Theme**：下拉项由 `ThemeManager::availableThemes()` 动态生成（当前 Qt 环境实际可用的 `QStyleFactory` 样式，不硬编码列表）；样式显示名属于产品名，不翻译；当前值经 `normalizeThemeKey` 回显（未知/不可用显示为 Fusion）；tooltip 提示 *Save & Reload* 后生效
 - **Keep Window Open After Copy**：General 页 Window 分组复选框（`keepOpenAfterCopyCheck`，默认 false）；Libraries 覆盖组同名下拉（`keepOpenAfterCopyOverride`，General/On/Off）；两处都只在 Save & Reload 时落盘
+- **消息框必须挂到设置对话框**：`makeInfoButton` 的 `QMessageBox` 以 `parent->window()` 为 owner（不能传 `nullptr`），否则 `Always on Top` 的 SettingsDialog 会盖住模态提示框并阻塞整个应用
 - 新增用户可见文案用 `tr()` + `src/utils/i18n.h` 绑定（详见 [core-i18n.md](./core-i18n.md)）
 
 ## 变更记录索引
 
+- 2026-12-08：修复信息弹窗被 Always-on-Top 设置窗口遮挡（`QMessageBox` 改为以对话框为 parent）
 - 2026-12-08：Base 页新增 Appearance 主题下拉（Qt 原生样式动态枚举）；General/Libraries 新增"复制后保持窗口打开"（全局默认 + 库级覆盖）
 - 2025-01-14：docs/.ai Init（首次记录）
 - 2026-12-05：Base 页新增语言选择（系统默认 / English / 简体中文），Save & Reload 后热切换

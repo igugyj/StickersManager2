@@ -3,7 +3,7 @@
 ; Non-commercial use only
 
 #ifndef MyAppVersion
-  #define MyAppVersion "2.11.0"
+  #define MyAppVersion "2.11.1"
 #endif
 
 #define MyAppName "StickersManager"

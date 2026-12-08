@@ -30,6 +30,11 @@
   - `tests/README.md` 覆盖表/手工清单同步；`ctest --output-on-failure` **9/9 通过**
 - **文档**：`AGENTS.md`（settings/config 键、Theme 章节、排序工具栏、测试数量、目录）、`docs/.ai`（index、changelog、core-config、ui-mainwindow、ui-settings、config/config-json、config/settings-json）、`README.md` / `docs/README.zh.md` 功能与配置清单同步
 
+### 修复：设置页信息弹窗被置顶窗口遮挡
+
+- `makeInfoButton`（`src/ui/settingswidgets.h`）不再用 `QMessageBox::information(nullptr, ...)`，改为以按钮所在顶层窗口为 parent（`parent->window()`）；设置对话框启用 **Always on Top** 时弹窗成为 owned window，显示在对话框之上且可交互，不再出现"应用假死"
+- 其他设置页的 `QMessageBox` 调用本来就传 `this`，不受影响；这次修复只改共享 helper
+
 ## [2026-12-05]
 
 ### 测试：Qt Test + CTest 测试层（TODO ④）

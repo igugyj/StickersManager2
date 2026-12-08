@@ -70,6 +70,7 @@ UI 测试直接操作控件与信号，不依赖英文/中文文案（唯一固�
    - 工具栏排序键（Name / Date / Size）与右侧箭头：切换后列表立即重排；重启后偏好保留；多窗口同步；进入 Recent 时两个排序控件禁用，切回普通类目恢复。
    - Base → Appearance 主题下拉列出本机可用 Qt 样式；选一个非 Fusion 样式 → Save & Reload 立即换肤（含设置对话框/托盘菜单）；重启后保持；不存在/不可用的 `theme` 值日志告警并回退 Fusion。
    - General → Window 勾选 "Keep Window Open After Copy" → 双击复制后窗口保持打开；Libraries 覆盖组选 Off/On 只影响该库；首次触发 Recent 创建时不切换当前类目/搜索。
+   - `default.window.alwaysOnTop` 为 true（默认）时，点 General 页 Animate Thumbnails 旁的 ⓘ 按钮 → 提示框显示在设置窗口**之上**并可点确定（旧版会藏在置顶的 Settings 后面，看起来像应用假死）。
 6. **语言/更新**
    - Base 页切换 System default / English / 简体中文 → Save & Reload 生效（含 Qt 标准对话框）；托盘菜单同步重译。
    - 启动更新检查、About 页手动检查（需要网络）。
