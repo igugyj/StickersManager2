@@ -1,3 +1,9 @@
+# Changelog — v2.11.0 → v2.11.1 (2026.12.08)
+
+### Fixes
+
+- The **Animate Thumbnails** warning popup no longer opens behind the Settings window when **Always on Top** is enabled — it now appears above the dialog and stays interactive instead of leaving the app looking frozen
+
 # Changelog — v2.10.1 → v2.11.0 (2026.12.08)
 
 ### Added
