@@ -120,6 +120,7 @@ cd build && ctest --output-on-failure
 ## 致谢
 
 - [Android.EweSticker](https://github.com/FredHappyface/Android.EweSticker) — 贴纸库组织方式的数据结构参考
+- [SuzuEmojy](https://suzuemojy-share.pages.dev/) - 部分交互/功能设计的灵感来源，同时作为社区交流入口
 - [MemeManager](https://github.com/shuiping233/MemeManager) — 低内存设计（滚出视野卸载动画、隐藏释放内存）与快捷键支持的灵感来源
 - [Sticker Collection](https://github.com/igugyj/sticker-collection) - 精选的贴纸包合集，适合作为贴纸管理应用的贴纸来源
 
