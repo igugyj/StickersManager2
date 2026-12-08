@@ -24,6 +24,7 @@ StickersManager 是一个使用 C++20 与 Qt 6.10.1 构建的 Windows 贴纸管�
 - **贴纸操作** — 双击复制，中键在资源管理器中定位文件，右键全尺寸预览；单元格可选显示名称 / 大小 / 文件类型标签
 - **GIF 动画** — 可见时播放，滚出视野即卸载；隐藏窗口立即释放内存
 - **高度可配置** — 库级覆盖全局默认值、拖动调整库顺序、托盘双击行为、开机启动
+- **排序与主题** — 按名称 / 修改时间 / 大小排序，一键切换升序/降序；可在 Qt 原生样式中切换（默认 Fusion）；可选复制后保持窗口打开
 - **双语界面** — English / 简体中文，默认跟随系统语言；在 设置 → Base 切换（点 *Save & Reload* 后生效）
 - **热重载** — 托盘 *Rescan* 无需重启即可读取配置与贴纸库变更
 - **更新检查** — 启动时或手动检查 GitHub 最新版本
@@ -82,11 +83,12 @@ Stickers/
 ├── config.json          # defaults{} + libraries[]（id、path、hotkey、enabled、settings{}）
 ├── settings.json        # doubleClickTarget、searchDelayMs、thumbnailCacheSize、
 │                        # checkForUpdatesOnStartup、startWithWindows、logLevel、
-│                        # openSettingsHotkey、openSettingsHotkeyEnabled、language
+│                        # openSettingsHotkey、openSettingsHotkeyEnabled、language、
+│                        # theme、sortKey、sortOrder
 └── recent_<md5>.json    # 每个库的最近使用记录
 ```
 
-只有在设置对话框中点击「Save & Reload」时才会写入配置。
+只有在设置对话框中点击「Save & Reload」时才会写入配置。唯一例外是主窗口排序工具栏：切换排序键或方向会立即保存，让偏好被所有窗口共享并在重启后保留。
 
 ## 日志
 
@@ -108,7 +110,7 @@ Debug 构建默认包含 Qt Test 测试层（`SM_TESTS`：Debug 默认 `ON`，Re
 cd build && ctest --output-on-failure
 ```
 
-覆盖配置/扫描/最近使用/图片格式等逻辑，以及设置页与主窗口 UI。进程级行为（托盘、全局热键、单实例、资源管理器中键定位）保留在 [tests/README.md](../tests/README.md) 的手工清单中。
+覆盖配置/扫描/最近使用/图片格式/排序等逻辑，以及设置页与主窗口 UI（含主题、排序、复制后保持打开）。进程级行为（托盘、全局热键、单实例、实时换肤、资源管理器中键定位）保留在 [tests/README.md](../tests/README.md) 的手工清单中。
 
 ## 第三方库
 

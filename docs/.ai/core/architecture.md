@@ -2,18 +2,18 @@
 
 ## 架构概览
 
-单实例 Qt Widgets 托盘应用。`AppController`（src/ui/appcontroller.h/.cpp，TODO#3 从 main.cpp 外移）持有全部生命周期：窗口 Map（path→MainWindow）、热键映射、两条重载路径；main() 只留启动骨架（锁/QApp/Fusion）。数据流单向：config → ConfigManager → MainWindow（m_eff 缓存）→ StickerLibrary → 单元格。无复杂状态库，状态在成员 + QPointer。
+单实例 Qt Widgets 托盘应用。`AppController`（src/ui/appcontroller.h/.cpp，TODO#3 从 main.cpp 外移）持有全部生命周期：窗口 Map（path→MainWindow）、热键映射、两条重载路径；main() 只留启动骨架（锁/QApp/主题）。数据流单向：config → ConfigManager → MainWindow（m_eff 缓存）→ StickerLibrary → 单元格。无复杂状态库，状态在成员 + QPointer。
 
 ## 分层与模块
 
 ### 入口层（src/main.cpp 43 行 + src/ui/appcontroller.cpp）
-- main.cpp：单实例锁、Fusion、ConfigManager + LanguageManager（重复实例提示前应用语言）、`AppController::startup()` 调用
+- main.cpp：单实例锁、ConfigManager + LanguageManager / ThemeManager（重复实例提示前应用语言与主题）、`AppController::startup()` 调用
 - appcontroller：首启设置（`startup()` 内顺序敏感：首启模态 → createWindows → applySettingsHotkey → 托盘）
 - 窗口生命周期：`createWindows` / `removeStaleWindows`（path 即身份）
 - 热键：`rebuildHotkeyMapping`（只收 enabled && hotkey 非空）→ `onGlobalKeyReleased` → `compareShortcutKeys` → showWindow/hide
 - 两条重载路径（勿混淆）：
-  - `fullReload`（appcontroller.cpp:176）：loadSettings → 重建窗口 → `reloadLibrary()` 重扫 → syncHotkeyListener
-  - `applyChanges`（appcontroller.cpp:191）：loadSettings → 重建/删窗口 → `updateLibraryConfig`（不重扫）→ 重算热键 → `applySettings()` → 可见窗口重显
+  - `fullReload`（appcontroller.cpp:200）：loadSettings → 重建窗口 → `reloadLibrary()` 重扫 → syncHotkeyListener
+  - `applyChanges`（appcontroller.cpp:217）：loadSettings → 重建/删窗口 → `updateLibraryConfig`（不重扫）→ 重算热键 → `applySettings()` → 可见窗口重显
 
 ### 配置层（src/core/configmanager.cpp）
 - `ConfigManager`：config.json + settings.json；`loadConfig` 时 `mergeDefaults` 内存归一化（不回写）
@@ -70,7 +70,7 @@ GIF：滚入 loadAnimation（QMovie+QBuffer）→ 滚出 unloadAnimation
 ## 路由架构
 
 桌面应用无 URL 路由。"入口路由"：
-- 托盘双点 → doubleClickTarget 解析（appcontroller.cpp:280-341）
+- 托盘双点 → doubleClickTarget 解析（appcontroller.cpp:311-370）
 - 托盘 Show 子菜单 → 库 path → 窗口切换
 - 全局热键 → 库窗口切换
 

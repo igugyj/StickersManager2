@@ -13,6 +13,8 @@
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <QCheckBox>
+#include <QComboBox>
 #include <QLabel>
 #include <QLineEdit>
 #include <QPushButton>
@@ -310,4 +312,60 @@ void TestSettingsPage::duplicatePathsBlockSave()
     QVERIFY(dlg.isVisible());
     QCOMPARE(m_config->getLibraries()[1].path, libB);
     QCOMPARE(storedLibraryPaths(m_config->getConfigPath()), (QStringList{libA, libB}));
+}
+
+void TestSettingsPage::themeComboDefaultsToFusionAndPersists()
+{
+    makeConfig({makeLibrary("lib_a")});
+
+    SettingsDialog dlg(m_config.get());
+    dlg.show();
+
+    auto *combo = dlg.findChild<QComboBox *>("themeCombo");
+    QVERIFY(combo);
+    QVERIFY(combo->findData("Fusion") >= 0);
+    QCOMPARE(combo->currentData().toString(), QString("Fusion"));
+
+    // 动态枚举：选列表最后一项（本机可能有第三方插件，不假设具体 key）
+    const int target = combo->count() > 1 ? combo->count() - 1 : 0;
+    const QString expected = combo->itemData(target).toString();
+    combo->setCurrentIndex(target);
+
+    auto *save = dlg.findChild<QPushButton *>("saveButton");
+    QVERIFY(save);
+    save->click();
+
+    const QJsonObject settings = readJson(QDir(m_configDir).filePath("settings.json"));
+    QCOMPARE(settings.value("theme").toString(), expected);
+}
+
+void TestSettingsPage::keepOpenAfterCopyPersistsGeneralAndLibraryOverride()
+{
+    const QString libA = makeLibrary("lib_a");
+    makeConfig({libA});
+
+    SettingsDialog dlg(m_config.get());
+    dlg.show();
+
+    auto *check = dlg.findChild<QCheckBox *>("keepOpenAfterCopyCheck");
+    QVERIFY(check);
+    QVERIFY(!check->isChecked()); // 默认 false = 维持复制后自动隐藏
+    check->setChecked(true);
+
+    auto *override = dlg.findChild<QComboBox *>("keepOpenAfterCopyOverride");
+    QVERIFY(override);
+    override->setCurrentIndex(override->findData("on"));
+    QCOMPARE(override->currentData().toString(), QString("on"));
+
+    auto *save = dlg.findChild<QPushButton *>("saveButton");
+    QVERIFY(save);
+    save->click();
+
+    const QJsonObject config = readJson(m_config->getConfigPath());
+    QVERIFY(config.value("default").toObject().value("window").toObject()
+                .value("keepOpenAfterCopy").toBool());
+    const QJsonArray libs = config.value("libraries").toArray();
+    QCOMPARE(libs.size(), 1);
+    QVERIFY(libs.first().toObject().value("settings").toObject().value("window").toObject()
+                .value("keepOpenAfterCopy").toBool());
 }

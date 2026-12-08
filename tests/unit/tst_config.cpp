@@ -57,6 +57,8 @@ private slots:
     void effectiveValuesUseLibraryThenDefault();
     void explicitZeroOverrideIsReturned();
     void effectiveThumbnailCacheSizeIsGlobal();
+    void keepOpenAfterCopyDefaultsFalseAndOverridesPerLibrary();
+    void sortSettersEmitOnlyOnChange();
     void settingsRoundTrip();
     void clearingLogLevelAndLanguageRemovesKeys();
 
@@ -123,6 +125,10 @@ void TestConfig::defaultsWithNoFiles()
     QCOMPARE(cfg.getLanguage(), QString());
     QCOMPARE(cfg.getOpenSettingsHotkey(), QString("Ctrl+I"));
     QVERIFY(cfg.getOpenSettingsHotkeyEnabled());
+    QCOMPARE(cfg.getTheme(), QString("Fusion"));
+    QCOMPARE(cfg.getSortKey(), QString("name"));
+    QCOMPARE(cfg.getSortOrder(), QString("asc"));
+    QVERIFY(!cfg.getDefaultKeepOpenAfterCopy());
 }
 
 void TestConfig::mergeDefaultsFillsMissingAndCorruptKeysInMemoryOnly()
@@ -297,6 +303,40 @@ void TestConfig::effectiveThumbnailCacheSizeIsGlobal()
     QCOMPARE(cfg.getThumbnailCacheSize(), 321);
 }
 
+void TestConfig::keepOpenAfterCopyDefaultsFalseAndOverridesPerLibrary()
+{
+    ConfigManager cfg(m_dir->path());
+
+    LibraryConfig lib;
+    QVERIFY(!cfg.getEffectiveKeepOpenAfterCopy(lib)); // 未覆盖 → 默认 false
+
+    lib.settings = QJsonObject{
+        {QStringLiteral("window"),
+         QJsonObject{{QStringLiteral("keepOpenAfterCopy"), true}}}};
+    QVERIFY(cfg.getEffectiveKeepOpenAfterCopy(lib));
+}
+
+void TestConfig::sortSettersEmitOnlyOnChange()
+{
+    ConfigManager cfg(m_dir->path());
+    QSignalSpy spy(&cfg, &ConfigManager::sortPreferenceChanged);
+
+    cfg.setSortKey("name"); // 与默认相同 → 不写、不发信号
+    QCOMPARE(spy.count(), 0);
+
+    cfg.setSortKey("size");
+    QCOMPARE(spy.count(), 1);
+    cfg.setSortKey("size");
+    QCOMPARE(spy.count(), 1);
+
+    cfg.setSortOrder("desc");
+    QCOMPARE(spy.count(), 2);
+    cfg.setSortOrder("desc");
+    QCOMPARE(spy.count(), 2);
+    QCOMPARE(cfg.getSortKey(), QString("size"));
+    QCOMPARE(cfg.getSortOrder(), QString("desc"));
+}
+
 void TestConfig::settingsRoundTrip()
 {
     {
@@ -310,6 +350,9 @@ void TestConfig::settingsRoundTrip()
         cfg.setLanguage("zh_CN");
         cfg.setOpenSettingsHotkey("Ctrl+Shift+E");
         cfg.setOpenSettingsHotkeyEnabled(false);
+        cfg.setTheme("windows11");
+        cfg.setSortKey("size");
+        cfg.setSortOrder("desc");
         QVERIFY(cfg.saveSettings());
     }
 
@@ -323,6 +366,9 @@ void TestConfig::settingsRoundTrip()
     QCOMPARE(reloaded.getLanguage(), QString("zh_CN"));
     QCOMPARE(reloaded.getOpenSettingsHotkey(), QString("Ctrl+Shift+E"));
     QVERIFY(!reloaded.getOpenSettingsHotkeyEnabled());
+    QCOMPARE(reloaded.getTheme(), QString("windows11"));
+    QCOMPARE(reloaded.getSortKey(), QString("size"));
+    QCOMPARE(reloaded.getSortOrder(), QString("desc"));
 }
 
 void TestConfig::clearingLogLevelAndLanguageRemovesKeys()

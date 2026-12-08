@@ -79,6 +79,7 @@ public:
     bool copyOnDoubleClick() const;
     bool highlightOnClick() const;
     bool getDefaultAlwaysOnTop() const;
+    bool getDefaultKeepOpenAfterCopy() const;
 
     // settings.json fields
     int getSearchDelayMs() const;
@@ -96,6 +97,16 @@ public:
     void setOpenSettingsHotkey(const QString &v);
     bool getOpenSettingsHotkeyEnabled() const;
     void setOpenSettingsHotkeyEnabled(bool v);
+
+    // 界面主题（QStyleFactory key，默认 "Fusion"；未知/不可用由 ThemeManager 回退）
+    QString getTheme() const;
+    void setTheme(const QString &v);
+
+    // 贴纸列表排序（toolbar 点击立即落盘，是"配置无自动保存"的显式例外）
+    QString getSortKey() const;   // "name" / "date" / "size"
+    void setSortKey(const QString &v);
+    QString getSortOrder() const; // "asc" / "desc"
+    void setSortOrder(const QString &v);
 
     // Effective per-library
     QSize getEffectiveWindowSize(const LibraryConfig &lib) const;
@@ -116,10 +127,15 @@ public:
     bool getEffectiveHighlightOnClick(const LibraryConfig &lib) const;
     bool getEffectiveCopyOnDoubleClick(const LibraryConfig &lib) const;
     bool getEffectiveAlwaysOnTop(const LibraryConfig &lib) const;
+    bool getEffectiveKeepOpenAfterCopy(const LibraryConfig &lib) const;
 
     QString getConfigPath() const;
 
     QJsonObject getDefaultConfig();
+
+signals:
+    // 排序偏好（settings.json 全局）变化：所有 MainWindow 同步工具栏/刷新列表
+    void sortPreferenceChanged();
 
 private:
     QJsonObject defaultBlock() const { return m_config["default"].toObject(); }

@@ -465,6 +465,11 @@ void LibrarySettingsPage::rebuildList() {
             winSettings.contains("alwaysOnTop")
                 ? boolToCombo(winSettings["alwaysOnTop"].toBool())
                 : "general", this);
+        auto *keepOpenAfterCopy = makeBoolCombo(
+            winSettings.contains("keepOpenAfterCopy")
+                ? boolToCombo(winSettings["keepOpenAfterCopy"].toBool())
+                : "general", this);
+        keepOpenAfterCopy->setObjectName("keepOpenAfterCopyOverride");
 
         auto *posRow = new QHBoxLayout;
         posRow->addWidget(makeBoundLabel(this, [this] { return tr("X:"); }));
@@ -484,6 +489,8 @@ void LibrarySettingsPage::rebuildList() {
         winOvForm->addRow(makeBoundLabel(this, [this] { return tr("Size:"); }), sizeRow);
         winOvForm->addRow(makeBoundLabel(this, [this] { return tr("Always on Top:"); }),
                           makeFieldRow(alwaysOnTop, this));
+        winOvForm->addRow(makeBoundLabel(this, [this] { return tr("Keep Window Open After Copy:"); }),
+                          makeFieldRow(keepOpenAfterCopy, this));
         ovLayout->addWidget(winOv);
 
         // -- UI overrides --
@@ -583,9 +590,10 @@ void LibrarySettingsPage::rebuildList() {
         auto *resetBtn = new QPushButton(this);
         bindText(resetBtn, [this] { return tr("Reset"); });
         connect(resetBtn, &QPushButton::clicked, this, [this, useCustomGeometry, winPosX, winPosY, winW, winH,
-                                                        alwaysOnTop, ovGridCellSize, ovCategoryBtnSize, ovRecentLimit,
-                                                        ovRecentEnabled, ovCopyDbl, ovHighlight, ovAnimThumb, ovAnimPrev, ovTag,
-                                                        ovStickerName, ovStickerSize, ovCategoryName, ovCategoryCount]() {
+                                                        alwaysOnTop, keepOpenAfterCopy, ovGridCellSize, ovCategoryBtnSize,
+                                                        ovRecentLimit, ovRecentEnabled, ovCopyDbl, ovHighlight,
+                                                        ovAnimThumb, ovAnimPrev, ovTag, ovStickerName, ovStickerSize,
+                                                        ovCategoryName, ovCategoryCount]() {
             useCustomGeometry->setChecked(false);
             QPoint defPos = m_config->getWindowPosition();
             QSize defSize = m_config->getWindowSize();
@@ -594,6 +602,7 @@ void LibrarySettingsPage::rebuildList() {
             winW->setValue(defSize.width());
             winH->setValue(defSize.height());
             alwaysOnTop->setCurrentIndex(0);
+            keepOpenAfterCopy->setCurrentIndex(0);
             ovGridCellSize->setValue(0);
             ovCategoryBtnSize->setValue(0);
             ovRecentLimit->setValue(0);
@@ -614,6 +623,7 @@ void LibrarySettingsPage::rebuildList() {
         w.winPosX = winPosX; w.winPosY = winPosY;
         w.winW = winW; w.winH = winH;
         w.alwaysOnTop = alwaysOnTop;
+        w.keepOpenAfterCopy = keepOpenAfterCopy;
         w.gridCellSize = ovGridCellSize;
         w.categoryButtonSize = ovCategoryBtnSize;
         w.recentLimit = ovRecentLimit;
@@ -884,6 +894,8 @@ LibraryConfig LibrarySettingsPage::collectOne(int index) const {
     }
     if (w.alwaysOnTop->currentData().toString() != "general")
         win["alwaysOnTop"] = (w.alwaysOnTop->currentData().toString() == "on");
+    if (w.keepOpenAfterCopy->currentData().toString() != "general")
+        win["keepOpenAfterCopy"] = (w.keepOpenAfterCopy->currentData().toString() == "on");
     if (!win.isEmpty()) settings["window"] = win;
 
     // UI

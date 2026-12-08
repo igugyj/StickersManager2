@@ -114,6 +114,9 @@ GeneralSettingsPage::GeneralSettingsPage(ConfigManager *config, QWidget *parent)
     m_winH = makeSpinBox(200, 9999, winSize.height(), this);
     m_alwaysOnTop = new QCheckBox(this);
     m_alwaysOnTop->setChecked(config->getDefaultAlwaysOnTop());
+    m_keepOpenAfterCopy = new QCheckBox(this);
+    m_keepOpenAfterCopy->setObjectName("keepOpenAfterCopyCheck");
+    m_keepOpenAfterCopy->setChecked(config->getDefaultKeepOpenAfterCopy());
     winForm->addRow(makeBoundLabel(this, [this] { return tr("Position X:"); }),
                     makeFieldRow(m_winPosX, this));
     winForm->addRow(makeBoundLabel(this, [this] { return tr("Position Y:"); }),
@@ -124,6 +127,8 @@ GeneralSettingsPage::GeneralSettingsPage(ConfigManager *config, QWidget *parent)
                     makeFieldRow(m_winH, this));
     winForm->addRow(makeBoundLabel(this, [this] { return tr("Always on Top:"); }),
                     m_alwaysOnTop);
+    winForm->addRow(makeBoundLabel(this, [this] { return tr("Keep Window Open After Copy:"); }),
+                    m_keepOpenAfterCopy);
     contentLayout->addWidget(winGroup);
 
     // --- Reset ---
@@ -167,6 +172,7 @@ void GeneralSettingsPage::applyToConfig() {
     win["position"] = pos;
     win["size"] = size;
     win["alwaysOnTop"] = m_alwaysOnTop->isChecked();
+    win["keepOpenAfterCopy"] = m_keepOpenAfterCopy->isChecked();
     def["window"] = win;
 
     cfg["default"] = def;
@@ -203,4 +209,5 @@ void GeneralSettingsPage::resetToDefaults() {
     m_winW->setValue(size[0].toInt());
     m_winH->setValue(size[1].toInt());
     m_alwaysOnTop->setChecked(win["alwaysOnTop"].toBool());
+    m_keepOpenAfterCopy->setChecked(win["keepOpenAfterCopy"].toBool());
 }

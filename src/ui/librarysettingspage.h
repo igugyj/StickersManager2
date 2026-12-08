@@ -45,6 +45,7 @@ struct LibraryEditWidgets {
     QCheckBox *useCustomGeometry;
     QSpinBox *winPosX, *winPosY, *winW, *winH;
     QComboBox *alwaysOnTop;
+    QComboBox *keepOpenAfterCopy;
     QSpinBox *gridCellSize;
     QSpinBox *categoryButtonSize;
     QSpinBox *recentLimit;

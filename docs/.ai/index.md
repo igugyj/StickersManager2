@@ -3,14 +3,23 @@
 ## ⚠️ 必须遵守的原则（红线）
 
 1. 默认值单源：所有默认值只在 `hardDefaults()`（configmanager.cpp:10）与 `defaultSettings()`（configmanager.cpp:58），改默认只改这两处
-2. 配置无自动保存：只在显式 `saveConfig()`/`saveSettings()` 时写盘（Settings "Save & Reload"、窗口空路径兜底保存 mainwindow.cpp:173）
+2. 配置无自动保存：只在显式 `saveConfig()`/`saveSettings()` 时写盘（Settings "Save & Reload"、窗口空路径兜底保存 mainwindow.cpp:266）；**唯一例外**是主窗口排序工具栏（`sortKey` / `sortOrder`）点击立即保存并向所有窗口广播 `sortPreferenceChanged`
 3. `MainWindow::m_eff` 缓存有效设置：新设置必须同时加进 `EffectiveSettings` 和 `refreshEffectiveSettings()`，滚动热路径（updateVisibleCells）只读 `m_eff`
 4. 两条运行时重载路径不可混淆：`fullReload`（托盘 Rescan，重建窗口+重扫库） vs `applyChanges`（设置 applied 信号，只更新配置不重扫）
 5. 任务完成后必须：清冗余 + 更新对应文档 + 写 changelog
 6. UI 文案必须走 `tr()` + `src/utils/i18n.h` 绑定：英文源串是 `languages/zh_CN.ts` 的翻译键，不得随意改动（Qt 测试只断言未翻译文案）；新增/修改文案后跑 `lupdate` 更新 `languages/zh_CN.ts`
 7. 测试只写 Qt Test（`tests/unit` / `tests/ui`）；提交前至少跑 `ctest --output-on-failure`
 
-## 最新变更（2026-12-05）：Qt Test 测试层（TODO ④）
+## 最新变更（2026-12-08）：主题切换 + 列表排序 + 复制后保持窗口打开
+
+> 详细条目见 [changelog.md](./changelog.md) 顶部
+
+- **主题**：`ThemeManager`（`src/core/thememanager.*`）仅枚举/应用 Qt 原生 `QStyleFactory` 样式（不引入第三方依赖），`settings.json` 新增 `theme`（默认 `Fusion`，未知值告警回退且不回写）；`main.cpp` 在锁提示前应用，`AppController` 在首启/`fullReload`/`applyChanges` 后应用 → Base 页 Appearance 分组 Save & Reload 即时换肤
+- **排序**：主窗口工具栏 `[搜索框 stretch=1][sortKeyCombo][sortOrderButton]`；`src/core/stickersort.*` 支持名称（QCollator）/ 修改日期 / 大小 + 升降；`settings.json` `sortKey`/`sortOrder` 为全局偏好，点击**立即保存**（无自动保存的唯一例外）并经 `sortPreferenceChanged` 同步所有窗口；Recent 不参与排序且控件禁用；隐藏窗口延迟到 `showEvent` 重排；预览兄弟列表同序
+- **复制后保持打开**：`config.json` `default.window.keepOpenAfterCopy`（默认 `false`）+ 库级覆盖，General/Libraries 均有 UI；开启后双击复制不隐藏，首次创建 Recent 不打断当前视图
+- **测试**：新增 `tst_sort`（7 个单元测试），`tst_config` 与两个 UI 类补充 theme/sort/keep-open 用例；`ctest` **9/9 通过**；`zh_CN.ts` 179 条全部完成
+
+## 上一变更（2026-12-05）：Qt Test 测试层（TODO ④）
 
 > 详细条目见 [changelog.md](./changelog.md) 顶部；用法与手工清单见 [best-practices/testing.md](./best-practices/testing.md)
 
@@ -21,7 +30,7 @@
 - **顺带修复**：`ConfigManager::addLibrary()` 的 canonical 查重改为大小写不敏感（与设置页 `toLower()` 校验一致；测试发现注释与实现不符）
 - **保留手工验收**：真实 exe 启动 / 托盘 / 全局热键 / 单实例 / 资源管理器中键选中 → `tests/README.md` 清单
 
-## 上一变更（2026-12-05）：多语言支持（英文 / 简体中文）
+## 更早变更（2026-12-05）：多语言支持（英文 / 简体中文）
 
 > 详细条目见 [changelog.md](./changelog.md) 顶部；模块细节见 [modules/core-i18n.md](./modules/core-i18n.md)
 

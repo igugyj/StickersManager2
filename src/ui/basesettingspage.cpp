@@ -8,6 +8,7 @@
 #include "convertcodetostring.hpp"
 #include "settingswidgets.h"
 #include "languagemanager.h"
+#include "thememanager.h"
 #include "i18n.h"
 
 #include <QComboBox>
@@ -112,6 +113,23 @@ BaseSettingsPage::BaseSettingsPage(ConfigManager *config, QWidget *parent)
     languageForm->addRow(makeBoundLabel(this, [this] { return tr("Display language:"); }),
                          makeFieldRow(m_language, this));
     contentLayout->addWidget(languageGroup);
+
+    // --- Appearance ---
+    auto *appearanceGroup = new QGroupBox;
+    bindTitle(appearanceGroup, [this] { return tr("Appearance"); });
+    auto *appearanceForm = new QFormLayout(appearanceGroup);
+    m_theme = new WheelSafe<QComboBox>(this);
+    m_theme->setObjectName("themeCombo");
+    for (const ThemeInfo &info : ThemeManager::availableThemes())
+        m_theme->addItem(info.displayName, info.key);
+    m_theme->setMinimumWidth(kSettingFieldMinWidth);
+    const QString currentTheme = ThemeManager::normalizeThemeKey(config->getTheme());
+    int themeIndex = m_theme->findData(currentTheme);
+    m_theme->setCurrentIndex(themeIndex < 0 ? 0 : themeIndex);
+    bindToolTip(m_theme, [this] { return tr("Changes take effect after Save && Reload."); });
+    appearanceForm->addRow(makeBoundLabel(this, [this] { return tr("Theme:"); }),
+                           makeFieldRow(m_theme, this));
+    contentLayout->addWidget(appearanceGroup);
 
     auto *trayGroup = new QGroupBox;
     bindTitle(trayGroup, [this] { return tr("Tray"); });
@@ -414,6 +432,7 @@ void BaseSettingsPage::applyToConfig() {
         val = m_doubleClickTarget->currentText();
     m_config->setDoubleClickTarget(val);
     m_config->setLanguage(m_language->currentData().toString());
+    m_config->setTheme(m_theme->currentData().toString());
     m_config->setSearchDelayMs(m_searchDelayMs->value());
     m_config->setThumbnailCacheSize(m_thumbnailCacheSize->value());
     // 与构建类型默认一致时不落盘，保持"默认跟随构建类型"的语义

@@ -10,7 +10,7 @@
 |---|---|
 | `src/core/languagemanager.h/.cpp` | 单例 `LanguageManager`：语言解析、系统语言检测、应用/Qt 翻译器装载与卸载、`languageChanged` 信号、`LanguageChange` 手动派发、`.qm` mtime+size 戳 |
 | `src/utils/i18n.h` | `LanguageChangeBinding` + `bindText/bindTitle/bindToolTip/bindPlaceholder/bindWindowTitle/bindTabText/makeBoundLabel` |
-| `languages/zh_CN.ts` | 唯一翻译目录（lupdate 维护，168 条；英文无 `.qm`） |
+| `languages/zh_CN.ts` | 唯一翻译目录（lupdate 维护，179 条；英文无 `.qm`） |
 | `CMakeLists.txt` | `LinguistTools`、`translations` ALL 目标（`Qt6::lrelease` → `build/language/zh_CN.qm`）、`windeployqt --translations zh_CN` |
 | `src/ui/basesettingspage.*` | Base 页语言下拉（系统默认 / English / 简体中文）与持久化 |
 | `src/ui/settingswidgets.h` | `BoolCombo` 等共享控件：显示文本随语言重译，item data 固定 `general`/`on`/`off` |
@@ -54,7 +54,7 @@ LanguageManager::languageChanged → TrayIcon::retranslate()（QSystemTrayIcon �
    bindText(button, [this] { return tr("Save && Reload"); });
    ```
    回调立即执行一次，之后每次 `LanguageChange` 再执行；绑定 parent 到目标控件，随控件销毁。
-2. **状态型/动态拼接文案**在控件 `changeEvent(QEvent::LanguageChange)` 中刷新。现有实现：`MainWindow`（Recent 显示名）、`ImagePreviewDialog`（First/Last/加载状态）、`HotkeyCaptureButton`（录制提示）。
+2. **状态型/动态拼接文案**在控件 `changeEvent(QEvent::LanguageChange)` 中刷新。现有实现：`MainWindow`（Recent 显示名、排序箭头 tooltip / Recent 禁用说明）、`ImagePreviewDialog`（First/Last/加载状态）、`HotkeyCaptureButton`（录制提示）。
 3. **分类键与显示名分离**：`CategoryButton` 内部键保持 `Recent`，显示名走翻译（最近使用）；分类搜索匹配显示名。
 4. **布尔下拉用 item data 判断**（`general`/`on`/`off`），`currentText()` 会随语言变化，不能用于持久化或比较。
 5. **不翻译**：产品名 `Stickers Manager`、配置键、热键字符串、日志消息、文件名/扩展名/大小单位（KB/MB）、内部 `Recent` 键。
@@ -75,7 +75,7 @@ cmake --build . --target translations -- -j8
 ```
 
 - 翻译编辑是普通构建输入，**无需重跑 `cmake ..`**
-- `lrelease` 输出应保持 `168 finished / 0 unfinished`（条目数随新增文案增长）
+- `lrelease` 输出应保持 `179 finished / 0 unfinished`（条目数随新增文案增长）
 - 发布包：`windeployqt` 会把 Qt 翻译放到 `<exe>/translations/qt_zh_CN.qm`；`pkg.iss` 递归打包 `release\*` 会带上 `language/` 与 `translations/`
 
 ## 测试
@@ -92,4 +92,5 @@ cmake --build . --target translations -- -j8
 
 ## 变更记录索引
 
+- 2026-12-08：新增 11 条文案（主题 / 排序 / 复制后保持打开），目录 179 条全部完成；MainWindow 排序 tooltip 随 LanguageChange 刷新
 - 2026-12-05：多语言支持首次落地（LanguageManager、i18n 绑定、zh_CN 目录、Base 页语言选择、Qt 翻译部署）

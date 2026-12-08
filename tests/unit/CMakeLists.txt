@@ -5,6 +5,12 @@ sm_add_test(tst_config
         ${CMAKE_SOURCE_DIR}/src/core/configmanager.cpp
     LIBS Qt6::Core)
 
+sm_add_test(tst_sort
+    SOURCES
+        tst_sort.cpp
+        ${CMAKE_SOURCE_DIR}/src/core/stickersort.cpp
+    LIBS Qt6::Core)
+
 sm_add_test(tst_librarystructure
     SOURCES
         tst_librarystructure.cpp

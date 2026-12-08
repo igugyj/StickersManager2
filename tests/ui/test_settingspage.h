@@ -31,6 +31,8 @@ private slots:
     void savePersistsChanges();
     void cancelDoesNotPersist();
     void duplicatePathsBlockSave();
+    void themeComboDefaultsToFusionAndPersists();
+    void keepOpenAfterCopyPersistsGeneralAndLibraryOverride();
 
 private:
     void makeConfig(const QStringList &paths);

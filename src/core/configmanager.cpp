@@ -14,6 +14,7 @@ static QJsonObject hardDefaults() {
     window["position"] = QJsonArray{900, 50};
     window["size"] = QJsonArray{540, 430};
     window["alwaysOnTop"] = true;
+    window["keepOpenAfterCopy"] = false;
     def["window"] = window;
 
     QJsonObject ui;
@@ -66,6 +67,9 @@ static QJsonObject defaultSettings() {
     s["language"] = QString(); // "" = 跟随系统；否则 "en"/"zh_CN"
     s["openSettingsHotkey"] = QString("Ctrl+I");
     s["openSettingsHotkeyEnabled"] = true;
+    s["theme"] = QString("Fusion");
+    s["sortKey"] = QString("name");
+    s["sortOrder"] = QString("asc");
     return s;
 }
 
@@ -426,8 +430,42 @@ void ConfigManager::setOpenSettingsHotkeyEnabled(bool v) {
     m_settings["openSettingsHotkeyEnabled"] = v;
 }
 
+QString ConfigManager::getTheme() const {
+    return m_settings["theme"].toString("Fusion");
+}
+
+void ConfigManager::setTheme(const QString &v) {
+    m_settings["theme"] = v.isEmpty() ? QString("Fusion") : v;
+}
+
+QString ConfigManager::getSortKey() const {
+    return m_settings["sortKey"].toString("name");
+}
+
+void ConfigManager::setSortKey(const QString &v) {
+    if (getSortKey() == v)
+        return;
+    m_settings["sortKey"] = v;
+    emit sortPreferenceChanged();
+}
+
+QString ConfigManager::getSortOrder() const {
+    return m_settings["sortOrder"].toString("asc");
+}
+
+void ConfigManager::setSortOrder(const QString &v) {
+    if (getSortOrder() == v)
+        return;
+    m_settings["sortOrder"] = v;
+    emit sortPreferenceChanged();
+}
+
 bool ConfigManager::getDefaultAlwaysOnTop() const {
     return defVal("window", "alwaysOnTop").toBool();
+}
+
+bool ConfigManager::getDefaultKeepOpenAfterCopy() const {
+    return defVal("window", "keepOpenAfterCopy").toBool();
 }
 
 QSize ConfigManager::getEffectiveWindowSize(const LibraryConfig &lib) const {
@@ -502,6 +540,10 @@ bool ConfigManager::getEffectiveCopyOnDoubleClick(const LibraryConfig &lib) cons
 
 bool ConfigManager::getEffectiveAlwaysOnTop(const LibraryConfig &lib) const {
     return effVal(lib, "window", "alwaysOnTop").toBool();
+}
+
+bool ConfigManager::getEffectiveKeepOpenAfterCopy(const LibraryConfig &lib) const {
+    return effVal(lib, "window", "keepOpenAfterCopy").toBool();
 }
 
 QString ConfigManager::getConfigPath() const {

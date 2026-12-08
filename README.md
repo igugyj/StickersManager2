@@ -24,6 +24,7 @@ StickersManager is a Windows sticker management tool built with C++20 and Qt 6.1
 - **Stickers** — double-click to copy, middle-click to reveal in Explorer, right-click for full-size preview, optional tags (name / size / file type) on every cell
 - **Animated GIFs** — play while visible, unload off-screen; hiding a window releases its memory immediately
 - **Configurable** — per-library overrides on top of global defaults, drag-to-reorder libraries, tray double-click target, Start with Windows
+- **Sorting & themes** — sort the grid by name, modification date or size, one click to flip ascending/descending; switch between Qt-native themes (default Fusion); optionally keep a window open after copying
 - **Bilingual UI** — English and 简体中文, following the system language by default; switch in Settings → Base (applies on *Save & Reload*)
 - **Hot reload** — tray *Rescan* picks up config and library changes without restarting
 - **Update check** — on startup and on demand, against the latest GitHub release
@@ -82,11 +83,12 @@ App-level settings live next to the executable (relative to `[EXE_DIR]`):
 ├── config.json          # defaults{} + libraries[] (id, path, hotkey, enabled, settings{})
 ├── settings.json        # doubleClickTarget, searchDelayMs, thumbnailCacheSize,
 │                        # checkForUpdatesOnStartup, startWithWindows, logLevel,
-│                        # openSettingsHotkey, openSettingsHotkeyEnabled, language
+│                        # openSettingsHotkey, openSettingsHotkeyEnabled, language,
+│                        # theme, sortKey, sortOrder
 └── recent_<md5>.json    # per-library recently-used records
 ```
 
-Configuration is written only on "Save & Reload" in the Settings dialog.
+Configuration is written only on "Save & Reload" in the Settings dialog. The sort toolbar is the one exception: changing the sort key or direction saves immediately so the preference is shared by all windows and survives a restart.
 
 ## Logs
 
@@ -108,7 +110,7 @@ Debug builds include a Qt Test suite (`SM_TESTS` defaults to `ON` for Debug, `OF
 cd build && ctest --output-on-failure
 ```
 
-The suite covers config/scanning/recent-usage/image-format logic plus the Settings and main-window UI. Process-level behavior (tray, global hotkeys, single instance, middle-click in Explorer) is covered by the manual checklist in [tests/README.md](tests/README.md).
+The suite covers config/scanning/recent-usage/image-format/sorting logic plus the Settings and main-window UI (including theme, sort and keep-open behavior). Process-level behavior (tray, global hotkeys, single instance, live theme switching, middle-click in Explorer) is covered by the manual checklist in [tests/README.md](tests/README.md).
 
 ## Third-Party Libraries
 

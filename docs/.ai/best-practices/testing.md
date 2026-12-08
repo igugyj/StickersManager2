@@ -14,7 +14,7 @@
 |---|---|
 | `tests/CMakeLists.txt` | `sm_add_test()`：DLL 部署、scratch、CTest 注册、`CLASSES` 拆分 |
 | `tests/run_test.cmake` | CTest 运行壳：`-o` 落盘 + 失败回显 |
-| `tests/unit/` | 6 个单元测试，各自只编译需要的生产源码 |
+| `tests/unit/` | 7 个单元测试，各自只编译需要的生产源码 |
 | `tests/ui/` | `tst_ui` 编译全部 core+ui（排除 `main.cpp` / `appcontroller.cpp`），跑两个测试类 |
 
 - `SM_TESTS`：Debug 默认 ON，Release 默认 OFF；`-DSM_TESTS=ON/OFF` 覆盖。
@@ -37,7 +37,7 @@ ctest -R tst_config --output-on-failure
 4. 临时目录用 `QTemporaryDir`；需要固定 scratch 时读 `SM_TEST_SCRATCH_DIR`。
 5. 非 `void` 辅助函数里**不能**用 `QVERIFY`（只能返回空值再由调用点断言）。
 6. 新增需要测试选择的文件对话框：用 `FileDialogHelper::setDirectoryPicker()` 注入，不要真弹框。
-7. 新控件需要被测试定位时加 `objectName`（现有：`addLibraryButton`、`browseLibraryButton`、`deleteLibraryButton`、`libraryPathEdit`、`structureHint`、`stickerSearchInput`、`categorySearchInput`、`saveButton`、`cancelButton`）。
+7. 新控件需要被测试定位时加 `objectName`（现有：`addLibraryButton`、`browseLibraryButton`、`deleteLibraryButton`、`libraryPathEdit`、`structureHint`、`stickerSearchInput`、`categorySearchInput`、`sortKeyCombo`、`sortOrderButton`、`saveButton`、`cancelButton`、`themeCombo`、`keepOpenAfterCopyCheck`、`keepOpenAfterCopyOverride`）。
 
 ### UI 测试注意
 

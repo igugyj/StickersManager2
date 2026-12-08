@@ -16,7 +16,7 @@
 
 ```
 托盘 Show 子菜单 triggered → 库 path → showWindow()/hide()
-双击 activated(DoubleClick) → getDoubleClickTarget() → settings / first-library / id / dirName（appcontroller.cpp:280-341）
+双击 activated(DoubleClick) → getDoubleClickTarget() → settings / first-library / id / dirName（appcontroller.cpp:311-370）
 worker 线程 → notifyTray()（QueuedConnection）→ 托盘消息
 LanguageManager::languageChanged → TrayIcon::retranslate()（刷新菜单/动作文本）
 ```

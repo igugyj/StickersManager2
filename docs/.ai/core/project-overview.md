@@ -12,8 +12,8 @@
 - 纯桌面 GUI 应用，无后端服务；配置存本地 JSON（`[EXE_DIR]/.stickersmanager/`）
 - 单实例：`QLockFile` 于 `%TEMP%/<user>_Stickers Manager.lock`（main.cpp:29-33）
 - 多窗口：一个库一个 `MainWindow`（与热键开关无关），标题 `"Stickers Manager - <dirName>"`
-- 首启动无有效库 → 模态 SettingsDialog 阻塞（appcontroller.cpp:44-58）
-- Fusion 风格（main.cpp:37-39），托盘驻留 `setQuitOnLastWindowClosed(false)`（main.cpp:36）
+- 首启动无有效库 → 模态 SettingsDialog 阻塞（appcontroller.cpp:58-70）
+- Qt 原生主题（默认 Fusion，`ThemeManager` 应用，Base → Appearance 可切换），托盘驻留 `setQuitOnLastWindowClosed(false)`（main.cpp:46）
 - 图标：`assets/st.png`（qrc 资源，`:/assets/st.png`），窗口图标 `assets/st.ico`（icon.rc）
 
 ## 技术栈
@@ -40,7 +40,7 @@ StickersManager/
 ├── assets/              # st.ico、st.png、menu.qss、icon.rc
 ├── languages/           # zh_CN.ts（lupdate 源）→ build/language/zh_CN.qm（lrelease）
 ├── src/
-│   ├── main.cpp         # 入口骨架：锁、QApp、Fusion、语言 → AppController::startup()
+│   ├── main.cpp         # 入口骨架：锁、QApp、语言/主题 → AppController::startup()
 │   ├── appinfo.h        # AppInfo：版本/作者/许可/仓库 URL
 │   ├── core/            # config、library、image、cache、input、update、recent、language
 │   ├── ui/              # appcontroller（编排）、mainwindow、tray、dialogs、cells、settings pages

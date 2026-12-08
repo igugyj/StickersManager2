@@ -11,6 +11,7 @@
 #include "checkupdate.hpp"
 #include "log.hpp"
 #include "languagemanager.h"
+#include "thememanager.h"
 
 AppController::AppController(ConfigManager &config, QObject *parent)
     : QObject(parent), m_config(config)
@@ -18,6 +19,7 @@ AppController::AppController(ConfigManager &config, QObject *parent)
     // 应用日志级别：settings.json 的 logLevel（空/未知 = 按构建类型的默认值）
     applyLogLevel();
     applyLanguage();
+    applyTheme();
     qDebug().noquote() << QString("StickersManager 启动 — 日志级别: %1（%2）")
                               .arg(logLevelToString(getLogLevel()))
                               .arg(defaultLogLevel() == LogLevel::Debug ? "Debug 构建" : "Release 构建");
@@ -34,6 +36,11 @@ void AppController::applyLogLevel()
 void AppController::applyLanguage()
 {
     LanguageManager::instance().apply(m_config.getLanguage());
+}
+
+void AppController::applyTheme()
+{
+    ThemeManager::apply(m_config.getTheme());
 }
 
 void AppController::startup()
@@ -56,6 +63,7 @@ void AppController::startup()
             m_config.loadSettings();
             applyLogLevel();
             applyLanguage();
+            applyTheme();
             applySettingsHotkey();
             libs = m_config.getLibraries();
         }
@@ -194,6 +202,7 @@ void AppController::fullReload()
     m_config.loadSettings();
     applyLogLevel();
     applyLanguage();
+    applyTheme();
     applySettingsHotkey();
     auto libs = m_config.getLibraries();
     removeStaleWindows(libs);
@@ -210,6 +219,7 @@ void AppController::applyChanges()
     m_config.loadSettings();
     applyLogLevel();
     applyLanguage();
+    applyTheme();
     applySettingsHotkey();
     auto libs = m_config.getLibraries();
     removeStaleWindows(libs);

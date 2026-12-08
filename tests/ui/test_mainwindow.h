@@ -24,6 +24,9 @@ private slots:
     void categorySearchFiltersButtons();
     void stickerSearchFiltersCells();
     void doubleClickRecordsRecentAndHides();
+    void keepOpenAfterCopyKeepsWindowAndView();
+    void sortToolbarReordersGridAndPersists();
+    void recentViewDisablesSortControls();
     void rightClickOpensPreviewAndLeftClickSwitches();
     void deadPathPromptsAndReplacesEntryInPlace();
     void recoveredPathDoesNotPromptOnRestart();

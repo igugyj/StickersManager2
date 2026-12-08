@@ -10,6 +10,8 @@
 #include <QScrollBar>
 #include <QTimer>
 #include <QProcess>
+#include <QComboBox>
+#include <QToolButton>
 #include <windows.h>
 #include <psapi.h>
 #include "tray.h"
@@ -38,6 +40,8 @@ MainWindow::MainWindow(ConfigManager *config, const LibraryConfig &libConfig, QW
     : QMainWindow(parent), m_config(config), m_library(nullptr), m_thumbnailCache(nullptr),
       m_searchTimer(new QTimer(this)), m_libConfig(libConfig), m_highlightManager(m_cellMap) {
     refreshEffectiveSettings();
+    m_sort.key = stickerSortKeyFromString(config->getSortKey());
+    m_sort.ascending = stickerSortAscendingFromString(config->getSortOrder());
     m_thumbnailCache = new ThumbnailCache(m_eff.thumbnailCacheSize, this);
     m_library = new StickerLibrary(this);
 
@@ -45,6 +49,8 @@ MainWindow::MainWindow(ConfigManager *config, const LibraryConfig &libConfig, QW
             this, &MainWindow::onThumbnailLoaded);
 
     initUI();
+    connect(m_config, &ConfigManager::sortPreferenceChanged,
+            this, &MainWindow::onSortPreferenceChanged);
     m_recents.load(m_libConfig.path, QFileInfo(m_config->getConfigPath()).absolutePath());
     m_recents.setLimit(m_eff.recentLimit);
     loadLibrary();
@@ -85,10 +91,13 @@ void MainWindow::refreshEffectiveSettings() {
     m_eff.showCategoryCount = m_config->getEffectiveShowCategoryCount(m_libConfig);
     m_eff.highlightOnClick = m_config->getEffectiveHighlightOnClick(m_libConfig);
     m_eff.copyOnDoubleClick = m_config->getEffectiveCopyOnDoubleClick(m_libConfig);
+    m_eff.keepOpenAfterCopy = m_config->getEffectiveKeepOpenAfterCopy(m_libConfig);
 }
 
 void MainWindow::applySettings() {
     refreshEffectiveSettings();
+    m_sort.key = stickerSortKeyFromString(m_config->getSortKey());
+    m_sort.ascending = stickerSortAscendingFromString(m_config->getSortOrder());
     QString savedSearch = m_searchInput->text();
     QString savedCatSearch = m_categorySearchInput->text();
     QString savedCat = m_currentCategory;
@@ -108,6 +117,8 @@ void MainWindow::applySettings() {
         showCategory(savedCat);
     }
     m_categorySearchInput->setText(savedCatSearch);
+    m_sortDirty = false;
+    syncSortControls();
 
     QTimer::singleShot(0, this, &MainWindow::updateCellVisibility);
 }
@@ -183,7 +194,44 @@ QWidget *MainWindow::createStickerPanel() {
     bindPlaceholder(m_searchInput, [this] { return tr("Search..."); });
     m_searchInput->setClearButtonEnabled(true);
     connect(m_searchInput, &QLineEdit::textChanged, this, &MainWindow::onSearchTextChanged);
-    layout->addWidget(m_searchInput);
+
+    // 顶部工具栏：搜索框占满剩余宽度（即"压缩搜索框"），排序键 + 升降在右侧。
+    auto *toolbar = new QHBoxLayout;
+    toolbar->setContentsMargins(0, 0, 0, 0);
+    toolbar->setSpacing(4);
+    toolbar->addWidget(m_searchInput, 1);
+
+    m_sortKeyCombo = new QComboBox();
+    m_sortKeyCombo->setObjectName("sortKeyCombo");
+    m_sortKeyCombo->addItem(QString(), "name");
+    m_sortKeyCombo->addItem(QString(), "date");
+    m_sortKeyCombo->addItem(QString(), "size");
+    m_sortKeyCombo->setSizeAdjustPolicy(QComboBox::AdjustToContents);
+    bindTranslation(m_sortKeyCombo, [this] {
+        for (int i = 0; i < m_sortKeyCombo->count(); ++i) {
+            const QString key = m_sortKeyCombo->itemData(i).toString();
+            if (key == QLatin1String("name"))
+                m_sortKeyCombo->setItemText(i, tr("Name"));
+            else if (key == QLatin1String("date"))
+                m_sortKeyCombo->setItemText(i, tr("Date"));
+            else if (key == QLatin1String("size"))
+                m_sortKeyCombo->setItemText(i, tr("Size"));
+        }
+    });
+    connect(m_sortKeyCombo, &QComboBox::activated,
+            this, &MainWindow::onSortKeyChanged);
+    toolbar->addWidget(m_sortKeyCombo);
+
+    m_sortOrderButton = new QToolButton();
+    m_sortOrderButton->setObjectName("sortOrderButton");
+    m_sortOrderButton->setAutoRaise(true);
+    m_sortOrderButton->setArrowType(Qt::UpArrow);
+    connect(m_sortOrderButton, &QToolButton::clicked,
+            this, &MainWindow::onSortOrderToggled);
+    toolbar->addWidget(m_sortOrderButton);
+
+    layout->addLayout(toolbar);
+    syncSortControls();
 
     m_stickerScroll = new QScrollArea();
     m_stickerScroll->setWidgetResizable(false);
@@ -226,7 +274,7 @@ void MainWindow::loadLibrary() {
     }
 }
 
-void MainWindow::populateCategories()
+void MainWindow::populateCategories(bool activateDefaultView)
 {
     QLayoutItem *child;
     while ((child = m_categoryLayout->takeAt(0)) != nullptr) {
@@ -285,6 +333,9 @@ void MainWindow::populateCategories()
     }
     m_categoryLayout->addStretch();
 
+    if (!activateDefaultView)
+        return;
+
     if (m_eff.recentEnabled && !recentPaths.isEmpty())
         showCategory(kRecentCategoryName);
     else if (!categories.isEmpty())
@@ -295,23 +346,96 @@ void MainWindow::showCategory(const QString &categoryName) {
     if (categoryName == kRecentCategoryName && !m_eff.recentEnabled)
         return;
     m_currentCategory = categoryName;
+    m_viewingRecent = (categoryName == kRecentCategoryName);
     m_searchInput->clear();
     m_categorySearchInput->clear();
+    syncSortControls();
 
     if (categoryName == kRecentCategoryName)
-        displayStickers(m_recents.paths());
+        displayStickers(m_recents.paths(), false);
     else
         displayStickers(m_library->getCategories().value(categoryName));
     QTimer::singleShot(0, this, &MainWindow::updateCellVisibility);
 }
 
-void MainWindow::displayStickers(const QVector<QString> &stickers)
+void MainWindow::displayStickers(const QVector<QString> &stickers, bool applySort)
 {
     clearStickerCells();
-    m_currentStickers = stickers;
+    m_currentStickers = applySort ? sortedStickerPaths(stickers, m_sort) : stickers;
 
     relayoutGrid();
     QTimer::singleShot(0, this, &MainWindow::updateCellVisibility);
+}
+
+// 排序偏好变化后的重排：保持当前类目/搜索词，不调用 showCategory（它会清空两个搜索框）。
+void MainWindow::refreshStickerView()
+{
+    if (isHidden()) {
+        m_sortDirty = true;
+        return;
+    }
+    m_sortDirty = false;
+
+    const QString keyword = m_searchInput->text().trimmed();
+    if (!keyword.isEmpty())
+        displayStickers(m_library->searchStickers(keyword));
+    else if (m_viewingRecent)
+        displayStickers(m_recents.paths(), false);
+    else if (!m_currentCategory.isEmpty())
+        displayStickers(m_library->getCategories().value(m_currentCategory));
+
+    if (m_stickerScroll)
+        m_stickerScroll->verticalScrollBar()->setValue(0);
+    QTimer::singleShot(0, this, &MainWindow::updateCellVisibility);
+}
+
+void MainWindow::syncSortControls()
+{
+    if (!m_sortKeyCombo || !m_sortOrderButton)
+        return;
+
+    const QString key = stickerSortKeyToString(m_sort.key);
+    for (int i = 0; i < m_sortKeyCombo->count(); ++i) {
+        if (m_sortKeyCombo->itemData(i).toString() == key) {
+            m_sortKeyCombo->setCurrentIndex(i);
+            break;
+        }
+    }
+
+    m_sortOrderButton->setArrowType(m_sort.ascending ? Qt::UpArrow : Qt::DownArrow);
+    m_sortOrderButton->setToolTip(m_sort.ascending ? tr("Ascending") : tr("Descending"));
+
+    const bool enabled = !m_viewingRecent;
+    m_sortKeyCombo->setEnabled(enabled);
+    m_sortOrderButton->setEnabled(enabled);
+    if (enabled)
+        m_sortKeyCombo->setToolTip(tr("Sort key"));
+    else
+        m_sortKeyCombo->setToolTip(tr("Recent is always ordered by usage time."));
+}
+
+void MainWindow::onSortKeyChanged(int index)
+{
+    if (index < 0)
+        return;
+    // setter 只在值变化时 emit sortPreferenceChanged → 本窗口与其他窗口统一由
+    // onSortPreferenceChanged 同步控件并重排，这里只落盘。
+    m_config->setSortKey(m_sortKeyCombo->itemData(index).toString());
+    m_config->saveSettings();
+}
+
+void MainWindow::onSortOrderToggled()
+{
+    m_config->setSortOrder(stickerSortOrderToString(!m_sort.ascending));
+    m_config->saveSettings();
+}
+
+void MainWindow::onSortPreferenceChanged()
+{
+    m_sort.key = stickerSortKeyFromString(m_config->getSortKey());
+    m_sort.ascending = stickerSortAscendingFromString(m_config->getSortOrder());
+    syncSortControls();
+    refreshStickerView();
 }
 
 void MainWindow::clearStickerCells() {
@@ -494,6 +618,9 @@ void MainWindow::hideEvent(QHideEvent *event) {
 
 void MainWindow::showEvent(QShowEvent *event) {
     QMainWindow::showEvent(event);
+    // 隐藏期间收到的排序变更：显示时补一次重排
+    if (m_sortDirty)
+        refreshStickerView();
     // 恢复视口内 cell 的动画加载（hide 时被置为 out-of-viewport）
     updateCellVisibility();
     logMemoryState("shown");
@@ -508,6 +635,8 @@ void MainWindow::changeEvent(QEvent *event) {
         }
         // 类目搜索按显示名匹配，语言切换后按当前筛选文本重新应用
         onCategorySearchTextChanged(m_categorySearchInput->text());
+        // 排序控件 tooltip（升序/降序/Recent 说明）是状态型文案，需要重译
+        syncSortControls();
     }
     QMainWindow::changeEvent(event);
 }
@@ -563,6 +692,9 @@ void MainWindow::performSearch() {
         if (!m_currentCategory.isEmpty()) showCategory(m_currentCategory);
         return;
     }
+    // 搜索结果按当前排序显示；从 Recent 发起搜索也视为普通视图（排序控件恢复可用）
+    m_viewingRecent = false;
+    syncSortControls();
     displayStickers(m_library->searchStickers(keyword));
     QTimer::singleShot(0, this, &MainWindow::updateCellVisibility);
 }
@@ -647,9 +779,11 @@ void MainWindow::closePreview() {
     }
 }
 
-// 文件所在类目的贴纸列表（右键开预览 / 预览跟随点击共用）
+// 文件所在类目的贴纸列表（右键开预览 / 预览跟随点击共用）。
+// 与网格显示同一套排序，预览左右切换顺序才一致。
 QVector<QString> MainWindow::categorySiblings(const QString &filePath) const {
-    return m_library->getCategories().value(QFileInfo(filePath).dir().dirName());
+    return sortedStickerPaths(
+        m_library->getCategories().value(QFileInfo(filePath).dir().dirName()), m_sort);
 }
 
 void MainWindow::onStickerRightClicked(const QString &filePath) {
@@ -692,13 +826,15 @@ void MainWindow::onStickerDoubleClicked(const QString &filePath) {
     if (m_eff.recentEnabled) {
         m_recents.recordUse(filePath);
         if (!refreshRecentButton()) {
-            // 首次使用：Recent 按钮还不存在，重建类目面板（会创建 Recent 并切为当前视图）
-            populateCategories();
+            // 首次使用：Recent 按钮还不存在，重建类目面板。
+            // 保持打开时不能顺带切到 Recent（会打断连续复制），只刷新左侧按钮。
+            populateCategories(!m_eff.keepOpenAfterCopy);
         } else if (m_currentCategory == kRecentCategoryName) {
-            displayStickers(m_recents.paths());
+            displayStickers(m_recents.paths(), false);
         }
     }
-    hide();
+    if (!m_eff.keepOpenAfterCopy)
+        hide();
 }
 
 bool MainWindow::refreshRecentButton() {

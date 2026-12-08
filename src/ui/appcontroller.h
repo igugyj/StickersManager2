@@ -32,6 +32,7 @@ public:
 private:
     void applyLogLevel();
     void applyLanguage();
+    void applyTheme();
     void createWindows(const QVector<LibraryConfig> &libs);
     void removeStaleWindows(const QVector<LibraryConfig> &libs);
     void rebuildHotkeyMapping();

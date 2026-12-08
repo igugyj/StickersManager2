@@ -4,7 +4,7 @@
 
 | 目录 | 内容 |
 |---|---|
-| `tests/unit/` | 6 个纯单元测试（每个只编译它需要的生产源码） |
+| `tests/unit/` | 7 个纯单元测试（每个只编译它需要的生产源码） |
 | `tests/ui/` | 1 个 `tst_ui` 可执行文件，编译全部 core+ui 源码（排除 `main.cpp` / `appcontroller.cpp`），含 `TestSettingsPage`、`TestMainWindow` 两个测试类 |
 | `tests/CMakeLists.txt` | `sm_add_test()`：DLL 部署、scratch 目录、offscreen 插件、CTest 注册 |
 | `tests/run_test.cmake` | CTest 运行壳：失败时回显 QtTest 日志（见文末「为什么不用 ctest 直跑 exe」） |
@@ -35,14 +35,15 @@ ctest --output-on-failure
 
 | 测试 | 覆盖 |
 |---|---|
-| `tst_config` | `hardDefaults` 默认值；`mergeDefaults`（缺键/类型损坏回填且不写盘）；无 id 条目按数组位置补号；按 id 排序；`addLibrary` 的 maxId+1 / canonical 查重（尾斜杠、大小写）/ 同 id 原地替换 / 撞其它库拒绝 / 死路径追加；`getEffectiveXxx` 三段链与显式 0；settings.json roundtrip 与清键语义 |
+| `tst_config` | `hardDefaults` 默认值；`mergeDefaults`（缺键/类型损坏回填且不写盘）；无 id 条目按数组位置补号；按 id 排序；`addLibrary` 的 maxId+1 / canonical 查重（尾斜杠、大小写）/ 同 id 原地替换 / 撞其它库拒绝 / 死路径追加；`getEffectiveXxx` 三段链与显式 0；`keepOpenAfterCopy` 默认 false + 库级覆盖；排序 setter 仅在值变化时发 `sortPreferenceChanged`；settings.json roundtrip（含 `theme` / `sortKey` / `sortOrder`）与清键语义 |
+| `tst_sort` | 排序键/方向字符串解析与未知值回退；名称自然数字顺序（a2 < a10）与大小写；名称/日期/大小升降序；主键平局按名称升序；缺失文件按 0 处理且不崩溃 |
 | `tst_librarystructure` | `checkLibraryStructure`：空路径/不存在 → MissingFolder；0 类目 → NoCategories；preview/非图片/仅深层图片 → NoImages；直接图片 → Ok；路径 trim |
 | `tst_recentusage` | md5 文件名；record 置顶去重；`setLimit` 显示截断、落盘上限 100；load 按时间排序并剔除已删文件；坏 JSON 容错；clear 删文件；空库路径不落盘 |
 | `tst_fsutil` | `forEachStickerFile` 非递归 + preview 排除 + 根目录文件不算类目；`formatBytes` 边界；`isPreviewFile` 正反例 |
 | `tst_util` | `compareVersions` 数字比较（2.10 > 2.9）、v 前缀/尾零、垃圾输入；`ShortcutCompare` 大小写/空格/顺序无关；键码与修饰键映射抽样 |
 | `tst_imageformat` | 扩展名大小写；支持列表（16 项、无重复）；GIF 判定；坏文件/缺失文件；PNG 解码与缩放兜底 |
-| `tst_ui` / `TestSettingsPage` | 结构黄字三态与路径修复后消失；Add/Browse/Delete；Save 落盘、Cancel 不落盘；重复路径拦截保存 |
-| `tst_ui` / `TestMainWindow` | 类目加载与 Recent 初始隐藏；类目/贴纸搜索过滤；双击复制写 recent 并隐藏窗口；右键预览 + 左键切图 + 隐藏关预览；死路径选目录原地替换并落盘；重启不再弹框；选已有库被拒时配置不变 |
+| `tst_ui` / `TestSettingsPage` | 结构黄字三态与路径修复后消失；Add/Browse/Delete；Save 落盘、Cancel 不落盘；重复路径拦截保存；主题下拉默认 Fusion 并动态枚举 + 落盘；`keepOpenAfterCopy` 全局勾选 + 库级覆盖落盘 |
+| `tst_ui` / `TestMainWindow` | 类目加载与 Recent 初始隐藏；类目/贴纸搜索过滤；双击复制写 recent 并隐藏窗口；保持窗口打开时不隐藏且首次创建 Recent 不打断当前视图；排序工具栏按大小重排 + 升降切换 + 立即落盘 + 多窗口同步；Recent 视图禁用排序控件；右键预览 + 左键切图 + 隐藏关预览；死路径选目录原地替换并落盘；重启不再弹框；选已有库被拒时配置不变 |
 
 UI 测试直接操作控件与信号，不依赖英文/中文文案（唯一固定字符串是产品名窗口标题与内部 `Recent` 键），因此不随界面语言变化。
 
@@ -65,7 +66,11 @@ UI 测试直接操作控件与信号，不依赖英文/中文文案（唯一固�
    - 中键贴纸 → 打开资源管理器并选中该文件（预览先关闭）。
    - Recent 有记录时显示为第一个类目；右键"Clear Recent Records"后消失；`recentEnabled` 关闭时不显示也不记录。
    - GIF 首屏自动播放；滚动离开释放、滚回恢复；窗口隐藏后内存回落（看 `[mem]` 日志）。
-5. **语言/更新**
+5. **排序/主题/保持打开**
+   - 工具栏排序键（Name / Date / Size）与右侧箭头：切换后列表立即重排；重启后偏好保留；多窗口同步；进入 Recent 时两个排序控件禁用，切回普通类目恢复。
+   - Base → Appearance 主题下拉列出本机可用 Qt 样式；选一个非 Fusion 样式 → Save & Reload 立即换肤（含设置对话框/托盘菜单）；重启后保持；不存在/不可用的 `theme` 值日志告警并回退 Fusion。
+   - General → Window 勾选 "Keep Window Open After Copy" → 双击复制后窗口保持打开；Libraries 覆盖组选 Off/On 只影响该库；首次触发 Recent 创建时不切换当前类目/搜索。
+6. **语言/更新**
    - Base 页切换 System default / English / 简体中文 → Save & Reload 生效（含 Qt 标准对话框）；托盘菜单同步重译。
    - 启动更新检查、About 页手动检查（需要网络）。
 

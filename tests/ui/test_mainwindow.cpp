@@ -17,9 +17,13 @@
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <QComboBox>
 #include <QLineEdit>
 #include <QPointer>
+#include <QToolButton>
 #include <QTest>
+
+#include <algorithm>
 
 namespace {
 
@@ -41,6 +45,27 @@ QString recentFilePath(const QString &configDir, const QString &libraryPath)
     const QString hash = QCryptographicHash::hash(
         libraryPath.toUtf8(), QCryptographicHash::Md5).toHex();
     return QDir(configDir).filePath("recent_" + hash + ".json");
+}
+
+QStringList gridOrder(MainWindow &window)
+{
+    auto cells = window.findChildren<StickerCell *>();
+    std::sort(cells.begin(), cells.end(), [](StickerCell *a, StickerCell *b) {
+        if (a->y() != b->y())
+            return a->y() < b->y();
+        return a->x() < b->x();
+    });
+    QStringList names;
+    for (StickerCell *cell : cells)
+        names << QFileInfo(cell->getFilePath()).fileName();
+    return names;
+}
+
+QString writeSizedSticker(const QString &libraryPath, const QString &category,
+                          const QString &fileName, int extraBytes)
+{
+    return TestUtils::writeFile(QDir(libraryPath).filePath(category + '/' + fileName),
+                                TestUtils::tinyPng() + QByteArray(extraBytes, '\0'));
 }
 
 } // namespace
@@ -195,6 +220,134 @@ void TestMainWindow::doubleClickRecordsRecentAndHides()
 
     // 第一次使用后 Recent 类目出现
     QTRY_VERIFY(hasRecentButton(window));
+}
+
+void TestMainWindow::keepOpenAfterCopyKeepsWindowAndView()
+{
+    const QString lib = makeLibrary("lib_a");
+    makeConfig({lib});
+
+    // 打开 General → Window 的“复制后保持窗口打开”
+    QJsonObject cfg = m_config->config();
+    QJsonObject def = cfg.value("default").toObject();
+    QJsonObject win = def.value("window").toObject();
+    win["keepOpenAfterCopy"] = true;
+    def["window"] = win;
+    cfg["default"] = def;
+    m_config->setConfig(cfg);
+    m_config->saveConfig();
+
+    MainWindow window(m_config.get(), m_config->getLibraries()[0]);
+    window.show();
+    QTRY_VERIFY(cellNamed(window, "a.png"));
+    QCOMPARE(gridOrder(window), (QStringList{"a.png", "b.png"}));
+
+    StickerCell *cell = cellNamed(window, "a.png");
+    cell->doubleClicked(cell->getFilePath());
+
+    // 不自动隐藏；首次创建 Recent 时不切换视图（仍是 cat1 的两张）
+    QVERIFY(!window.isHidden());
+    QTRY_VERIFY(hasRecentButton(window));
+    QCOMPARE(gridOrder(window), (QStringList{"a.png", "b.png"}));
+
+    // Recent 记录已写入
+    const QJsonArray entries =
+        readJson(recentFilePath(m_configDir, lib)).value("entries").toArray();
+    QCOMPARE(entries.size(), 1);
+}
+
+void TestMainWindow::sortToolbarReordersGridAndPersists()
+{
+    const QString lib = TestUtils::makeDir(m_root->path(), "lib_sorted");
+    // 文件大小：b < c < a；名称升序：a < b < c
+    writeSizedSticker(lib, "cat", "a.png", 90);
+    writeSizedSticker(lib, "cat", "b.png", 10);
+    writeSizedSticker(lib, "cat", "c.png", 50);
+    makeConfig({lib});
+
+    MainWindow window(m_config.get(), m_config->getLibraries()[0]);
+    window.show();
+    QTRY_COMPARE(gridOrder(window), (QStringList{"a.png", "b.png", "c.png"}));
+
+    auto *combo = window.findChild<QComboBox *>("sortKeyCombo");
+    auto *orderBtn = window.findChild<QToolButton *>("sortOrderButton");
+    QVERIFY(combo);
+    QVERIFY(orderBtn);
+    QVERIFY(combo->isEnabled());
+    QVERIFY(orderBtn->isEnabled());
+    QCOMPARE(orderBtn->arrowType(), Qt::UpArrow);
+
+    // 选 Size（信号 activated 才是用户操作；programmatic setCurrentIndex 不触发）
+    const int sizeIdx = combo->findData("size");
+    QVERIFY(sizeIdx >= 0);
+    combo->setCurrentIndex(sizeIdx);
+    QMetaObject::invokeMethod(combo, "activated", Qt::DirectConnection,
+                              Q_ARG(int, sizeIdx));
+    QTRY_COMPARE(gridOrder(window), (QStringList{"b.png", "c.png", "a.png"}));
+
+    // 升降按钮：最右，点击后降序
+    orderBtn->click();
+    QTRY_COMPARE(orderBtn->arrowType(), Qt::DownArrow);
+    QTRY_COMPARE(gridOrder(window), (QStringList{"a.png", "c.png", "b.png"}));
+
+    // 工具栏是“配置无自动保存”的显式例外：立即落盘
+    const QJsonObject settings = readJson(QDir(m_configDir).filePath("settings.json"));
+    QCOMPARE(settings.value("sortKey").toString(), QString("size"));
+    QCOMPARE(settings.value("sortOrder").toString(), QString("desc"));
+
+    // 多窗口同步：第二个窗口构造时读取同一偏好
+    MainWindow other(m_config.get(), m_config->getLibraries()[0]);
+    other.show();
+    auto *otherCombo = other.findChild<QComboBox *>("sortKeyCombo");
+    auto *otherBtn = other.findChild<QToolButton *>("sortOrderButton");
+    QVERIFY(otherCombo);
+    QVERIFY(otherBtn);
+    QCOMPARE(otherCombo->currentData().toString(), QString("size"));
+    QCOMPARE(otherBtn->arrowType(), Qt::DownArrow);
+    QTRY_COMPARE(gridOrder(other), (QStringList{"a.png", "c.png", "b.png"}));
+}
+
+void TestMainWindow::recentViewDisablesSortControls()
+{
+    const QString lib = TestUtils::makeDir(m_root->path(), "lib_recent");
+    const QString a = writeSizedSticker(lib, "cat", "a.png", 10);
+    const QString b = writeSizedSticker(lib, "cat", "b.png", 20);
+    makeConfig({lib});
+
+    // 预置 Recent：最新在前 b → a
+    QJsonArray entries;
+    entries.append(QJsonObject{{"path", b}, {"time", 200}});
+    entries.append(QJsonObject{{"path", a}, {"time", 100}});
+    QJsonObject root;
+    root["entries"] = entries;
+    TestUtils::writeFile(recentFilePath(m_configDir, lib),
+                         QJsonDocument(root).toJson());
+
+    MainWindow window(m_config.get(), m_config->getLibraries()[0]);
+    window.show();
+
+    // 有 Recent 记录时默认显示 Recent，按使用时间而非名称排序
+    QTRY_COMPARE(gridOrder(window), (QStringList{"b.png", "a.png"}));
+    auto *combo = window.findChild<QComboBox *>("sortKeyCombo");
+    auto *orderBtn = window.findChild<QToolButton *>("sortOrderButton");
+    QVERIFY(combo);
+    QVERIFY(orderBtn);
+    QVERIFY(!combo->isEnabled());
+    QVERIFY(!orderBtn->isEnabled());
+
+    // 切到普通类目后控件恢复，Recent 仍不参与排序
+    CategoryButton *catButton = nullptr;
+    for (CategoryButton *button : window.findChildren<CategoryButton *>()) {
+        if (button->getCategoryName() == QLatin1String("cat")) {
+            catButton = button;
+            break;
+        }
+    }
+    QVERIFY(catButton);
+    catButton->click();
+    QTRY_VERIFY(combo->isEnabled());
+    QVERIFY(orderBtn->isEnabled());
+    QTRY_COMPARE(gridOrder(window), (QStringList{"a.png", "b.png"}));
 }
 
 void TestMainWindow::rightClickOpensPreviewAndLeftClickSwitches()

@@ -39,6 +39,7 @@ private:
 
     ConfigManager *m_config;
     QComboBox *m_language;
+    QComboBox *m_theme;
     QComboBox *m_doubleClickTarget;
     QSpinBox *m_searchDelayMs;
     QSpinBox *m_thumbnailCacheSize;

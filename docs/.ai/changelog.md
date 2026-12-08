@@ -4,6 +4,32 @@
 
 ---
 
+## [2026-12-08]
+
+### 功能：界面主题切换 + 贴纸列表排序 + 复制后保持窗口打开
+
+- **主题（A）**：不引入第三方主题依赖，只列 Qt 原生样式
+  - 新增 `src/core/thememanager.h/.cpp`：`availableThemes()` 运行时枚举 `QStyleFactory::keys()`（Fusion 第一、已知 Windows 样式随后、其余按字母序，大小写不敏感去重；本机可多出 FluentUI3 等插件，CI/发布环境只有 Qt 自带样式）；`normalizeThemeKey()` 未知/空 → `Fusion`；`apply()` 同 key no-op，创建失败回退 Fusion 并 `qWarning`
+  - `settings.json` 新增 `theme`（默认 `"Fusion"`，`defaultSettings()` 单源）；未知/不可用 key **只告警不回写**
+  - 应用点：`main.cpp` 在重复实例提示前（锁提示也套用主题）+ `AppController::applyTheme()` 于构造、首启模态后、`fullReload`、`applyChanges` → Save & Reload 无需重启
+  - Base 页新增 **Appearance** 分组（Language 之后）：`themeCombo` 动态生成，样式名属于产品名不翻译，tooltip 提示 Save & Reload 生效
+- **排序（B）**：全局偏好，两个控件
+  - 现有搜索行改为工具栏：`[搜索框 stretch=1][sortKeyCombo][sortOrderButton]`，搜索框占满剩余宽度、排序控件固定最右；单箭头按钮切换升降（Up = 升序）
+  - 新增 `src/core/stickersort.h/.cpp`：`name`（QCollator 数字感知 + 大小写不敏感）/ `date`（`lastModified()`）/ `size`（`size()`），平局按名称升序、缺失文件记 0；预览左右切换复用同一顺序
+  - `settings.json` 新增 `sortKey`（默认 `name`）/ `sortOrder`（默认 `asc`）；`ConfigManager::setSortKey/setSortOrder` 仅在值变化时发 `sortPreferenceChanged`，所有窗口同步控件并重排；**工具栏点击立即 `saveSettings()`**，是"配置无自动保存"的显式例外（README/AGENTS 已注明）
+  - **Recent 伪类目不排序**：按使用时间显示且两个排序控件禁用，离开 Recent/发起搜索后恢复；隐藏窗口收到排序变更只置 `m_sortDirty`，`showEvent` 再补重排；`displayStickers(stickers, applySort=true)` 让 Recent 调用点显式跳过排序
+- **复制后保持窗口打开（C）**
+  - `config.json` 新增 `default.window.keepOpenAfterCopy`（默认 `false` = 原行为：复制后隐藏）；`ConfigManager::getEffectiveKeepOpenAfterCopy()` 走标准三段覆盖链
+  - General → Window 新增复选框（`keepOpenAfterCopyCheck`）；Libraries 覆盖组新增同名 General/On/Off 下拉（`keepOpenAfterCopyOverride`）
+  - `MainWindow::onStickerDoubleClicked` 仅在 `!m_eff.keepOpenAfterCopy` 时 `hide()`；首次创建 Recent 时走 `populateCategories(false)`，不切换当前类目/搜索，便于连续复制
+- **i18n**：`lupdate` 新增 11 条并全部翻译（Appearance / Theme / Keep Window Open After Copy / Name / Date / Size / Ascending / Descending / Sort key / Recent 排序说明 / 主题 tooltip），`zh_CN.ts` **179 finished / 0 unfinished**；工具提示随 `LanguageChange` 由 `syncSortControls()` 刷新
+- **测试**：
+  - 新增 `tests/unit/tst_sort.cpp`（字符串解析回退、自然数字序、名称/日期/大小升降、平局规则、缺失文件）并注册到 `tests/unit/CMakeLists.txt`
+  - `tst_config`：theme/sort 默认值与 roundtrip、`sortPreferenceChanged` 只在变化时触发、`keepOpenAfterCopy` 默认 false + 库级覆盖
+  - UI：主题下拉默认 Fusion + 动态枚举 + 落盘；keep-open 全局/库级落盘；保持打开时双击不隐藏且首次 Recent 不打断视图；排序重排 + 箭头 + 立即落盘 + 多窗口同步；Recent 禁用排序控件
+  - `tests/README.md` 覆盖表/手工清单同步；`ctest --output-on-failure` **9/9 通过**
+- **文档**：`AGENTS.md`（settings/config 键、Theme 章节、排序工具栏、测试数量、目录）、`docs/.ai`（index、changelog、core-config、ui-mainwindow、ui-settings、config/config-json、config/settings-json）、`README.md` / `docs/README.zh.md` 功能与配置清单同步
+
 ## [2026-12-05]
 
 ### 测试：Qt Test + CTest 测试层（TODO ④）

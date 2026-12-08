@@ -106,6 +106,14 @@
             <translation>显示语言：</translation>
         </message>
         <message>
+            <source>Appearance</source>
+            <translation>外观</translation>
+        </message>
+        <message>
+            <source>Theme:</source>
+            <translation>主题：</translation>
+        </message>
+        <message>
             <source>Tray</source>
             <translation>托盘</translation>
         </message>
@@ -311,6 +319,10 @@ Open release page?</source>
             <translation>总在最前：</translation>
         </message>
         <message>
+            <source>Keep Window Open After Copy:</source>
+            <translation>复制后保持窗口打开：</translation>
+        </message>
+        <message>
             <source>Reset to Defaults</source>
             <translation>恢复默认值</translation>
         </message>
@@ -440,6 +452,10 @@ Open release page?</source>
             <translation>总在最前：</translation>
         </message>
         <message>
+            <source>Keep Window Open After Copy:</source>
+            <translation>复制后保持窗口打开：</translation>
+        </message>
+        <message>
             <source>UI</source>
             <translation>界面</translation>
         </message>
@@ -542,6 +558,20 @@ Total: %3 stickers, %4</source>
 总计：%3 张贴纸，%4</translation>
         </message>
         <message>
+            <source>Libraries &quot;%1&quot; and &quot;%2&quot; point to the same folder:
+%3
+Change one of them before saving.</source>
+            <translation>库“%1”和“%2”指向同一个文件夹：
+%3
+保存前请修改其中一个。</translation>
+        </message>
+        <message>
+            <source>Libraries &quot;%1&quot; and &quot;%2&quot; share the same hotkey: %3
+Change one of them before saving.</source>
+            <translation>库“%1”和“%2”使用了相同的热键：%3
+保存前请修改其中一个。</translation>
+        </message>
+        <message>
             <source>Select Sticker Library Folder</source>
             <translation>选择贴纸库文件夹</translation>
         </message>
@@ -550,7 +580,7 @@ Total: %3 stickers, %4</source>
             <translation>库已存在</translation>
         </message>
         <message>
-            <source>"%1" is already one of your libraries.</source>
+            <source>&quot;%1&quot; is already one of your libraries.</source>
             <translation>“%1”已经是你的库之一。</translation>
         </message>
         <message>
@@ -558,22 +588,8 @@ Total: %3 stickers, %4</source>
             <translation>库路径重复</translation>
         </message>
         <message>
-            <source>Libraries "%1" and "%2" point to the same folder:
-%3
-Change one of them before saving.</source>
-            <translation>库“%1”和“%2”指向同一个文件夹：
-%3
-保存前请修改其中一个。</translation>
-        </message>
-        <message>
             <source>Duplicate Hotkey</source>
             <translation>热键重复</translation>
-        </message>
-        <message>
-            <source>Libraries "%1" and "%2" share the same hotkey: %3
-Change one of them before saving.</source>
-            <translation>库“%1”和“%2”使用了相同的热键：%3
-保存前请修改其中一个。</translation>
         </message>
     </context>
     <context>
@@ -581,6 +597,18 @@ Change one of them before saving.</source>
         <message>
             <source>Search...</source>
             <translation>搜索……</translation>
+        </message>
+        <message>
+            <source>Name</source>
+            <translation>名称</translation>
+        </message>
+        <message>
+            <source>Date</source>
+            <translation>日期</translation>
+        </message>
+        <message>
+            <source>Size</source>
+            <translation>大小</translation>
         </message>
         <message>
             <source>Select Stickers Library</source>
@@ -591,7 +619,7 @@ Change one of them before saving.</source>
             <translation>库已存在</translation>
         </message>
         <message>
-            <source>"%1" is already one of your libraries.
+            <source>&quot;%1&quot; is already one of your libraries.
 Pick a different folder.</source>
             <translation>“%1”已经是你的库之一。
 请选择其他文件夹。</translation>
@@ -599,6 +627,22 @@ Pick a different folder.</source>
         <message>
             <source>Recent</source>
             <translation>最近使用</translation>
+        </message>
+        <message>
+            <source>Ascending</source>
+            <translation>升序</translation>
+        </message>
+        <message>
+            <source>Descending</source>
+            <translation>降序</translation>
+        </message>
+        <message>
+            <source>Sort key</source>
+            <translation>排序方式</translation>
+        </message>
+        <message>
+            <source>Recent is always ordered by usage time.</source>
+            <translation>最近使用始终按使用时间排序。</translation>
         </message>
         <message>
             <source>Clear Recent Records</source>
