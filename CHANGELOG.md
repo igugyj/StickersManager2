@@ -23,6 +23,10 @@
 - Replaced the PowerShell UI-automation tests with a **Qt Test + CTest** suite (7 unit tests + 2 UI test classes, including the new sorting tests and theme/sort/keep-open coverage); CI runs `ctest` before packaging, and test binaries are excluded from the portable/installer payload
 - New internal helpers `ThemeManager` (runtime `QStyleFactory` enumeration, normalization and application) and `stickersort` (name/date/size ordering); the translation catalog now holds 179 finished strings
 
+### Acknowledgements
+
+Thanks to [SuzuEmojy](https://suzuemojy-share.pages.dev/) for inspiration on some interaction and feature design, and for providing a space for community exchange.
+
 # Changelog — v2.10.0 → v2.10.1 (2026.11.28)
 
 ### Fixes
