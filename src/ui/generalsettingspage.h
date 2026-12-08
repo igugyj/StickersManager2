@@ -32,6 +32,7 @@ private:
     QCheckBox *m_showCategoryCount;
     QSpinBox *m_winPosX, *m_winPosY, *m_winW, *m_winH;
     QCheckBox *m_alwaysOnTop;
+    QCheckBox *m_keepOpenAfterCopy;
 };
 
 #endif // GENERALSETTINGSPAGE_H

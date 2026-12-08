@@ -20,8 +20,11 @@ public:
     void setShowName(bool show);
     void setShowCount(bool show);
     void setShowClock(bool show);
+    // 显示名可与内部类目 key 不同（如 Recent 的本地化名称）；搜索按显示名匹配。
+    void setDisplayName(const QString &name);
 
     QString getCategoryName() const { return m_categoryName; }
+    QString displayName() const { return m_displayName; }
 
     // 内存量化埋点：预览图像素字节
     qint64 pixmapBytes() const {
@@ -38,6 +41,8 @@ private:
     void updateOverlayLabels();
 
     QString m_categoryName;
+    QString m_displayName;
+    int m_stickerCount = 0;
     int m_buttonSize;
     bool m_showName = true;
     bool m_showCount = true;

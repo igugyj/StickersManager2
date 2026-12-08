@@ -5,6 +5,8 @@
 #include <QVector>
 #include <QString>
 
+#include "librarystructure.h"
+
 class ConfigManager;
 struct LibraryConfig;
 class QVBoxLayout;
@@ -18,10 +20,20 @@ class QTableWidget;
 template <typename T> class QFutureWatcher;
 class HotkeyCaptureButton;
 
-// 卡片结构检查结果（TODO ②：路径无效/无类目/无图片时卡片挂黄字提示）
-struct StructureCheck {
-    QString path;     // 检查时的路径（finished 里比对，防过期结果）
-    QString message;  // 空 = 结构正常（不显示提示）
+// 统计原始数据：在 UI 线程格式化，语言切换时用同一份数据重新渲染。
+struct LibraryStatsItem {
+    QString category;
+    int count = 0;
+    qint64 bytes = 0;
+};
+
+struct LibraryStats {
+    bool valid = false;
+    QString dirName;
+    int categoryCount = 0;
+    int stickerCount = 0;
+    qint64 totalBytes = 0;
+    QVector<LibraryStatsItem> categories;
 };
 
 struct LibraryEditWidgets {
@@ -33,6 +45,7 @@ struct LibraryEditWidgets {
     QCheckBox *useCustomGeometry;
     QSpinBox *winPosX, *winPosY, *winW, *winH;
     QComboBox *alwaysOnTop;
+    QComboBox *keepOpenAfterCopy;
     QSpinBox *gridCellSize;
     QSpinBox *categoryButtonSize;
     QSpinBox *recentLimit;
@@ -52,7 +65,7 @@ struct LibraryEditWidgets {
     QWidget *statsWidget = nullptr;
     QLabel *statsLabel = nullptr;
     QTableWidget *statsTable = nullptr;
-    QFutureWatcher<QStringList> *statsWatcher = nullptr;
+    QFutureWatcher<LibraryStats> *statsWatcher = nullptr;
     // structure hint (yellow label under the path row, TODO ②)
     QLabel *structHint = nullptr;
     QFutureWatcher<StructureCheck> *structWatcher = nullptr;
@@ -81,6 +94,7 @@ private:
     void syncCardIndices();
     void startStructureCheck(int index);
     LibraryConfig collectOne(int index) const;
+    void renderStats(const LibraryStats &stats, QLabel *label, QTableWidget *table);
 };
 
 #endif // LIBRARYSETTINGSPAGE_H

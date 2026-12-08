@@ -20,6 +20,7 @@
 | `default.window.position` | `[900, 50]` | 默认窗口位置 |
 | `default.window.size` | `[540, 430]` | 默认窗口大小 |
 | `default.window.alwaysOnTop` | `true` | 窗口置顶 |
+| `default.window.keepOpenAfterCopy` | `false` | 双击复制后**保持窗口打开**（`false` = 维持原行为：复制后隐藏）；库级同名键可覆盖，Libraries 页 Window 覆盖组提供 General/On/Off |
 | `default.ui.categoryButtonSize` | `90` | 分类按钮尺寸 |
 | `default.ui.gridCellSize` | `120` | 网格单元格尺寸 |
 | `default.ui.gridColumns` | `3` | 网格列数 |
@@ -37,7 +38,7 @@
 | `default.performance` | `{}` | 性能（当前空） |
 | `libraries[].id` | 数组序 | **顺序标记**，0..n-1 连续；`getLibraries()` 按 id 排序 |
 | `libraries[].enabled` | `true` | **仅热键开关**：只影响热键注册/冲突计算 |
-| `libraries[].settings` | `{}` | 库级覆盖（override 体系） |
+| `libraries[].settings` | `{}` | 库级覆盖（override 体系，含 `window.keepOpenAfterCopy`） |
 
 ## 修改注意
 

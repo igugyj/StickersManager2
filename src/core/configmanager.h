@@ -33,6 +33,8 @@ class ConfigManager : public QObject {
 
 public:
     explicit ConfigManager(QObject *parent = nullptr);
+    // 注入配置目录（空 = 现行为 <exe>/.stickersmanager）。测试用，避免读写真实用户配置。
+    explicit ConfigManager(const QString &configDir, QObject *parent = nullptr);
     ~ConfigManager();
 
     bool loadConfig();
@@ -77,6 +79,7 @@ public:
     bool copyOnDoubleClick() const;
     bool highlightOnClick() const;
     bool getDefaultAlwaysOnTop() const;
+    bool getDefaultKeepOpenAfterCopy() const;
 
     // settings.json fields
     int getSearchDelayMs() const;
@@ -86,11 +89,24 @@ public:
     // 日志级别："" = 未设置（按构建类型推导），否则 "Debug"/"Info"/"Warning"/"Critical"/"Fatal"
     QString getLogLevel() const;
     void setLogLevel(const QString &v);
+    // 界面语言："" = 跟随系统，否则 "en"/"zh_CN"（未知值由 LanguageManager 回退英文）
+    QString getLanguage() const;
+    void setLanguage(const QString &v);
     // 全局热键：打开/切换设置对话框（默认 Ctrl+I，录制模式改键，空串 = 未绑定）
     QString getOpenSettingsHotkey() const;
     void setOpenSettingsHotkey(const QString &v);
     bool getOpenSettingsHotkeyEnabled() const;
     void setOpenSettingsHotkeyEnabled(bool v);
+
+    // 界面主题（QStyleFactory key，默认 "Fusion"；未知/不可用由 ThemeManager 回退）
+    QString getTheme() const;
+    void setTheme(const QString &v);
+
+    // 贴纸列表排序（toolbar 点击立即落盘，是"配置无自动保存"的显式例外）
+    QString getSortKey() const;   // "name" / "date" / "size"
+    void setSortKey(const QString &v);
+    QString getSortOrder() const; // "asc" / "desc"
+    void setSortOrder(const QString &v);
 
     // Effective per-library
     QSize getEffectiveWindowSize(const LibraryConfig &lib) const;
@@ -111,10 +127,15 @@ public:
     bool getEffectiveHighlightOnClick(const LibraryConfig &lib) const;
     bool getEffectiveCopyOnDoubleClick(const LibraryConfig &lib) const;
     bool getEffectiveAlwaysOnTop(const LibraryConfig &lib) const;
+    bool getEffectiveKeepOpenAfterCopy(const LibraryConfig &lib) const;
 
     QString getConfigPath() const;
 
     QJsonObject getDefaultConfig();
+
+signals:
+    // 排序偏好（settings.json 全局）变化：所有 MainWindow 同步工具栏/刷新列表
+    void sortPreferenceChanged();
 
 private:
     QJsonObject defaultBlock() const { return m_config["default"].toObject(); }

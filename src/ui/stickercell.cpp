@@ -250,7 +250,7 @@ void StickerCell::mouseDoubleClickEvent(QMouseEvent *event) {
 
     if (!QFile::exists(m_filePath)) {
         qWarning() << "File does not exist:" << m_filePath;
-        TrayIcon::showMessage("Warning", "File not found: " + m_filePath);
+        TrayIcon::showMessage(tr("Warning"), tr("File not found: %1").arg(m_filePath));
         return;
     }
 
@@ -258,7 +258,7 @@ void StickerCell::mouseDoubleClickEvent(QMouseEvent *event) {
     QFileInfo fileInfo(m_filePath);
     if (!fileInfo.isReadable()) {
         qWarning() << "File is not readable:" << m_filePath;
-        TrayIcon::showMessage("Warning", "File not accessible: " + m_filePath);
+        TrayIcon::showMessage(tr("Warning"), tr("File not accessible: %1").arg(m_filePath));
         return;
     }
 
@@ -292,7 +292,9 @@ void StickerCell::mouseDoubleClickEvent(QMouseEvent *event) {
             QString firstUrl = clipboardData->urls().first().toLocalFile();
             if (QFileInfo(firstUrl).canonicalFilePath() == QFileInfo(m_filePath).canonicalFilePath()) {
                 qDebug() << "Successfully copied file to clipboard:" << m_filePath;
-                TrayIcon::showMessage("Info", "File copied to clipboard: " + QFileInfo(m_filePath).fileName());
+                TrayIcon::showMessage(tr("Info"),
+                                      tr("File copied to clipboard: %1")
+                                          .arg(QFileInfo(m_filePath).fileName()));
             } else {
                 qWarning() << "Clipboard content mismatch";
             }

@@ -18,6 +18,10 @@
 #include "imagepreviewdialog.h"
 #include "recentusage.h"
 #include "highlighmanager.h"
+#include "stickersort.h"
+
+class QComboBox;
+class QToolButton;
 
 // Per-library effective settings, cached once per (config, lib) change so scroll
 // hot paths don't re-resolve QJsonObject lookups for every cell.
@@ -40,6 +44,7 @@ struct EffectiveSettings {
     bool showCategoryCount = true;
     bool highlightOnClick = true;
     bool copyOnDoubleClick = true;
+    bool keepOpenAfterCopy = false;
 };
 
 class MainWindow : public QMainWindow {
@@ -65,6 +70,7 @@ protected:
     void resizeEvent(QResizeEvent *event) override;
     void hideEvent(QHideEvent *event) override;
     void showEvent(QShowEvent *event) override;
+    void changeEvent(QEvent *event) override;
 
 private slots:
     void onSearchTextChanged(const QString &text);
@@ -80,17 +86,23 @@ private slots:
     void handleThumbnailLoaded(const QString &filePath, const QPixmap &pixmap);
     void onPreviewFileChanged(const QString &filePath);
     void onPreviewClosed();
+    void onSortKeyChanged(int index);
+    void onSortOrderToggled();
+    void onSortPreferenceChanged();
 
 private:
     void initUI();
+    QString windowTitleText() const; // 品牌名不翻译，库目录名来自当前路径
     void logMemoryState(const char *reason); // 内存量化埋点（hide/show 时输出驻留明细）
     void refreshEffectiveSettings();
     QWidget *createCategoryPanel();
     QWidget *createStickerPanel();
     void loadLibrary();
-    void populateCategories();
+    void populateCategories(bool activateDefaultView = true);
     void showCategory(const QString &categoryName);
-    void displayStickers(const QVector<QString> &stickers);
+    void displayStickers(const QVector<QString> &stickers, bool applySort = true);
+    void refreshStickerView();
+    void syncSortControls();
     void clearStickerCells();
     void relayoutGrid();
     void updateVisibleCells();
@@ -115,6 +127,11 @@ private:
     QWidget *m_stickerContainer;
     QLineEdit *m_searchInput;
     QLineEdit *m_categorySearchInput;
+    QComboBox *m_sortKeyCombo = nullptr;
+    QToolButton *m_sortOrderButton = nullptr;
+    StickerSortOptions m_sort;
+    bool m_sortDirty = false;    // 隐藏窗口收到排序变更：显示时再重排
+    bool m_viewingRecent = false; // Recent 按使用时间，不参与排序（控件禁用）
 
     QTimer *m_searchTimer;
     QString m_currentCategory;

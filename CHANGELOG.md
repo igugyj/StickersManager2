@@ -1,3 +1,32 @@
+# Changelog — v2.10.1 → v2.11.0 (2026.12.08)
+
+### Added
+
+- **English / 简体中文 interface** — the app follows your system language by default, and you can pick **System default / English / 简体中文** in Settings → Base. The change takes effect on **Save & Reload** (no restart), with English as the fallback when a translation is missing or unsupported. The product name, config keys, hotkeys, log messages and file names stay untranslated
+- Qt's own dialogs (folder picker, message boxes) are localized together with the app
+- **Theme switching** — pick any Qt-native style available on your machine (default **Fusion**) in Settings → Base → Appearance; applied on **Save & Reload** without a restart, and remembered across launches. No third-party theme dependency; an unknown or unavailable style falls back to Fusion
+- **Sticker sorting** — a compact toolbar above the grid sorts by **Name / Date / Size**, with a single arrow button to flip ascending/descending. The choice is global, shared by every open window, and remembered across restarts. The **Recent** view always keeps usage order and disables the sort controls
+- **Keep window open after copying** — stop a window from hiding after a double-click copy (General → Window, with a per-library General/On/Off override) when you want to copy several stickers in a row
+
+### Changed
+
+- The search row is now a toolbar: the search box keeps the remaining width, while the sort-key selector and direction button sit at the right edge
+- Changing the sort key or direction is saved immediately (the single exception to "configuration is written only on Save & Reload"), so every window follows along and the choice survives a restart
+- Settings value fields keep a stable, comfortable width instead of stretching across the whole row
+
+### Fixes
+
+- Scrolling a Settings page no longer changes spin-box or dropdown values by accident — the mouse wheel adjusts a field only when it already has keyboard focus
+
+### Under the hood
+
+- Replaced the PowerShell UI-automation tests with a **Qt Test + CTest** suite (7 unit tests + 2 UI test classes, including the new sorting tests and theme/sort/keep-open coverage); CI runs `ctest` before packaging, and test binaries are excluded from the portable/installer payload
+- New internal helpers `ThemeManager` (runtime `QStyleFactory` enumeration, normalization and application) and `stickersort` (name/date/size ordering); the translation catalog now holds 179 finished strings
+
+### Acknowledgements
+
+Thanks to [SuzuEmojy](https://suzuemojy-share.pages.dev/) for inspiration on some interaction and feature design, and for providing a space for community exchange.
+
 # Changelog — v2.10.0 → v2.10.1 (2026.11.28)
 
 ### Fixes

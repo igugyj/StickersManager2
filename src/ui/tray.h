@@ -22,8 +22,13 @@ public:
 
     QAction *action_settings;
     QAction *action_rescan;
+    QAction *action_openPath;
+    QAction *action_exit;
 
     QMenu *showSubMenu;
+
+    // 语言切换后刷新托盘菜单（QSystemTrayIcon 不是 QWidget，收不到 LanguageChange）
+    void retranslate();
 
     void updateShowMenu(const QVector<LibraryConfig> &libraries);
 

@@ -28,6 +28,7 @@ protected:
     void mousePressEvent(QMouseEvent *event) override;
     void keyPressEvent(QKeyEvent *event) override;
     void resizeEvent(QResizeEvent *event) override;
+    void changeEvent(QEvent *event) override;
     bool eventFilter(QObject *obj, QEvent *event) override;
 
 signals:
@@ -62,6 +63,7 @@ private:
     QPushButton *m_prevBtn = nullptr;
     QPushButton *m_nextBtn = nullptr;
     QLabel *m_boundaryLabel = nullptr;
+    bool m_boundaryIsFirst = true; // 「First」/「Last」提示当前是左端还是右端
 };
 
 #endif // IMAGEPREVIEWDIALOG_H

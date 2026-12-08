@@ -14,6 +14,7 @@ static QJsonObject hardDefaults() {
     window["position"] = QJsonArray{900, 50};
     window["size"] = QJsonArray{540, 430};
     window["alwaysOnTop"] = true;
+    window["keepOpenAfterCopy"] = false;
     def["window"] = window;
 
     QJsonObject ui;
@@ -63,18 +64,27 @@ static QJsonObject defaultSettings() {
     s["checkForUpdatesOnStartup"] = true;
     s["startWithWindows"] = false;
     s["logLevel"] = QString(); // "" = 未设置，实际默认值按构建类型推导（log.cpp defaultLogLevel()）
+    s["language"] = QString(); // "" = 跟随系统；否则 "en"/"zh_CN"
     s["openSettingsHotkey"] = QString("Ctrl+I");
     s["openSettingsHotkeyEnabled"] = true;
+    s["theme"] = QString("Fusion");
+    s["sortKey"] = QString("name");
+    s["sortOrder"] = QString("asc");
     return s;
 }
 
 ConfigManager::ConfigManager(QObject *parent)
+    : ConfigManager(QString(), parent) {
+}
+
+ConfigManager::ConfigManager(const QString &configDir, QObject *parent)
     : QObject(parent) {
-    QString exeDir = QCoreApplication::applicationDirPath();
-    QDir configDir = QDir(exeDir + "/.stickersmanager");
-    QDir().mkpath(configDir.absolutePath());
-    m_configPath = configDir.absolutePath() + "/config.json";
-    m_settingsPath = configDir.absolutePath() + "/settings.json";
+    const QString dir = configDir.isEmpty()
+        ? QCoreApplication::applicationDirPath() + "/.stickersmanager"
+        : configDir;
+    QDir().mkpath(dir);
+    m_configPath = QDir(dir).absolutePath() + "/config.json";
+    m_settingsPath = QDir(dir).absolutePath() + "/settings.json";
 
     if (!loadConfig()) {
         qWarning() << "Using default configuration";
@@ -256,7 +266,7 @@ bool ConfigManager::addLibrary(const LibraryConfig &lib) {
             for (int j = 0; j < libs.size(); ++j) {
                 if (j == sameId) continue;
                 const QString other = QDir(libs[j].path).canonicalPath();
-                if (!other.isEmpty() && other == canonical)
+                if (!other.isEmpty() && other.compare(canonical, Qt::CaseInsensitive) == 0)
                     return false;
             }
         }
@@ -267,7 +277,8 @@ bool ConfigManager::addLibrary(const LibraryConfig &lib) {
 
     if (!canonical.isEmpty()) {
         for (const auto &existing : libs) {
-            if (!existing.path.isEmpty() && QDir(existing.path).canonicalPath() == canonical)
+            if (!existing.path.isEmpty()
+                && QDir(existing.path).canonicalPath().compare(canonical, Qt::CaseInsensitive) == 0)
                 return false;
         }
     }
@@ -391,6 +402,18 @@ void ConfigManager::setLogLevel(const QString &v) {
         m_settings["logLevel"] = v;
 }
 
+QString ConfigManager::getLanguage() const {
+    // "" = 跟随系统；由 LanguageManager 解析
+    return m_settings["language"].toString();
+}
+
+void ConfigManager::setLanguage(const QString &v) {
+    if (v.isEmpty())
+        m_settings.remove("language"); // 跟随系统：清除键
+    else
+        m_settings["language"] = v;
+}
+
 QString ConfigManager::getOpenSettingsHotkey() const {
     return m_settings["openSettingsHotkey"].toString("Ctrl+I");
 }
@@ -407,8 +430,42 @@ void ConfigManager::setOpenSettingsHotkeyEnabled(bool v) {
     m_settings["openSettingsHotkeyEnabled"] = v;
 }
 
+QString ConfigManager::getTheme() const {
+    return m_settings["theme"].toString("Fusion");
+}
+
+void ConfigManager::setTheme(const QString &v) {
+    m_settings["theme"] = v.isEmpty() ? QString("Fusion") : v;
+}
+
+QString ConfigManager::getSortKey() const {
+    return m_settings["sortKey"].toString("name");
+}
+
+void ConfigManager::setSortKey(const QString &v) {
+    if (getSortKey() == v)
+        return;
+    m_settings["sortKey"] = v;
+    emit sortPreferenceChanged();
+}
+
+QString ConfigManager::getSortOrder() const {
+    return m_settings["sortOrder"].toString("asc");
+}
+
+void ConfigManager::setSortOrder(const QString &v) {
+    if (getSortOrder() == v)
+        return;
+    m_settings["sortOrder"] = v;
+    emit sortPreferenceChanged();
+}
+
 bool ConfigManager::getDefaultAlwaysOnTop() const {
     return defVal("window", "alwaysOnTop").toBool();
+}
+
+bool ConfigManager::getDefaultKeepOpenAfterCopy() const {
+    return defVal("window", "keepOpenAfterCopy").toBool();
 }
 
 QSize ConfigManager::getEffectiveWindowSize(const LibraryConfig &lib) const {
@@ -483,6 +540,10 @@ bool ConfigManager::getEffectiveCopyOnDoubleClick(const LibraryConfig &lib) cons
 
 bool ConfigManager::getEffectiveAlwaysOnTop(const LibraryConfig &lib) const {
     return effVal(lib, "window", "alwaysOnTop").toBool();
+}
+
+bool ConfigManager::getEffectiveKeepOpenAfterCopy(const LibraryConfig &lib) const {
+    return effVal(lib, "window", "keepOpenAfterCopy").toBool();
 }
 
 QString ConfigManager::getConfigPath() const {
