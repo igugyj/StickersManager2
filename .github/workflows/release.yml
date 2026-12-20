@@ -101,13 +101,14 @@ jobs:
         shell: pwsh
         run: .\scripts\make_release_notes.ps1
       - name: Create git tag
-        if: ${{ !inputs.dry_run }}
+        # tag push 触发时 tag 已存在，只由 workflow_dispatch 创建
+        if: ${{ github.event_name == 'workflow_dispatch' && !inputs.dry_run }}
         shell: pwsh
         run: |
           git tag "${{ steps.version.outputs.tag }}"
           git push origin "${{ steps.version.outputs.tag }}"
       - name: Create GitHub Release
-        if: ${{ !inputs.dry_run }}
+        if: ${{ github.event_name == 'push' || !inputs.dry_run }}
         env:
           GH_TOKEN: ${{ github.token }}
         run: gh release create "${{ steps.version.outputs.tag }}" "StickersManager_${{ steps.version.outputs.version }}.exe" "StickersManager_${{ steps.version.outputs.version }}.7z" --title "${{ steps.version.outputs.tag }}" --notes-file release_notes.md
