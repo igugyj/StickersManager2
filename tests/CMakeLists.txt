@@ -103,6 +103,17 @@ function(sm_add_test name)
     endif ()
 
     if (T_GUI)
+        # 测试 exe 也在独立目录运行：部署 Qt 图片格式插件（tst_ui 的异步 GIF 解码依赖 qgif.dll）
+        sm_find_qt_plugin(_imageformats "imageformats")
+        if (_imageformats)
+            add_custom_command(TARGET ${name} POST_BUILD
+                COMMAND ${CMAKE_COMMAND} -E copy_directory
+                    "${_imageformats}" "$<TARGET_FILE_DIR:${name}>/imageformats"
+                COMMENT "Deploying Qt image format plugins for ${name}")
+        else ()
+            message(WARNING "imageformats plugins not found for ${name}")
+        endif ()
+
         sm_find_qt_plugin(_offscreen "platforms/qoffscreen.dll")
         if (_offscreen)
             add_custom_command(TARGET ${name} POST_BUILD

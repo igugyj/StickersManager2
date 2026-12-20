@@ -10,7 +10,16 @@
 6. UI 文案必须走 `tr()` + `src/utils/i18n.h` 绑定：英文源串是 `languages/zh_CN.ts` 的翻译键，不得随意改动（Qt 测试只断言未翻译文案）；新增/修改文案后跑 `lupdate` 更新 `languages/zh_CN.ts`
 7. 测试只写 Qt Test（`tests/unit` / `tests/ui`）；提交前至少跑 `ctest --output-on-failure`
 
-## 最新变更（2026-12-08）：主题切换 + 列表排序 + 复制后保持窗口打开
+## 最新变更（2026-12-20）：异步 GIF 动画 + 后台零动画（v2.12.0）
+
+> 详细条目见 [changelog.md](./changelog.md) 顶部
+
+- **异步动画**：新增 `AnimationManager`（`src/core/animationmanager.*`，单例）——工作线程池（`qBound(2, idealThreadCount()/2, 4)` 线程）用 `QImageReader` 批量解码并缩放到目标尺寸（`Format_ARGB32_Premultiplied`）；GUI 仅共享 16ms `QTimer` 泵，每播放器每拍至多交付一帧、落后跳帧、按 48MB 全局帧预算做高/低水位背压；单帧 GIF 首帧后 `finished`；隐藏/滚出视口立即 `stopAnimation` 取消解码并释放帧队列
+- **StickerCell 自绘**：不再使用子 `QLabel`/布局/`QMovie`，改为单 widget `WA_OpaquePaintEvent` 自绘背景/高亮/图像/角标；文件名、类型、大小角标按 DPR 预渲染为 `m_nameOverlay` / `m_tagOverlay` / `m_sizeOverlay` 缓存 pixmap，动画帧只做贴图
+- **后台/最小化零动画**：`MainWindow::isBackgrounded()`（不可见或最小化）守卫 `updateVisibleCells()` / `updateCellVisibility()`，最小化（`WindowStateChange`）走 `suspendView()`；从未显示的窗口不创建 cell；隐藏释放全部播放器、帧队列与缩略图缓存（`mCreated == mDestroyed`）
+- **测试**：新增异步交付/取消、单帧停止、全部可见播放器、隐藏释放与最小化恢复用例；`tst_ui` 部署 Qt `imageformats` 插件；`ctest` **9/9 通过**
+
+## 上一变更（2026-12-08）：主题切换 + 列表排序 + 复制后保持窗口打开
 
 > 详细条目见 [changelog.md](./changelog.md) 顶部
 
@@ -19,7 +28,7 @@
 - **复制后保持打开**：`config.json` `default.window.keepOpenAfterCopy`（默认 `false`）+ 库级覆盖，General/Libraries 均有 UI；开启后双击复制不隐藏，首次创建 Recent 不打断当前视图
 - **测试**：新增 `tst_sort`（7 个单元测试），`tst_config` 与两个 UI 类补充 theme/sort/keep-open 用例；`ctest` **9/9 通过**；`zh_CN.ts` 179 条全部完成
 
-## 上一变更（2026-12-05）：Qt Test 测试层（TODO ④）
+## 更早变更（2026-12-05）：Qt Test 测试层（TODO ④）
 
 > 详细条目见 [changelog.md](./changelog.md) 顶部；用法与手工清单见 [best-practices/testing.md](./best-practices/testing.md)
 
@@ -159,6 +168,6 @@ Windows 桌面贴纸管理器，C++20 + Qt 6.10.1（Widgets），MinGW 构建，
 - 资源：`assets/`（st.ico、st.png、menu.qss、icon.rc）
 - 翻译：`languages/zh_CN.ts`（lupdate 源）→ `build/language/zh_CN.qm`（lrelease 目标）；运行时从 `<exe>/language` 加载
 - 第三方：`thirdparty/stb/`（stb_image.h、stb_image_resize2.h）
-- 版本：`src/appinfo.h:7`（当前 `v2.10.1`，带 `v` 前缀；与 `CHANGELOG.md` 顶部、`pkg.iss` 三处须一致，`scripts/check_version.ps1` 强制校验）
+- 版本：`src/appinfo.h:7`（当前 `v2.12.0`，带 `v` 前缀；与 `CHANGELOG.md` 顶部、`pkg.iss` 三处须一致，`scripts/check_version.ps1` 强制校验）
 - 运行时配置：`[EXE_DIR]/.stickersmanager/`（config.json、settings.json、recent_*.json）
 - 日志：`log/log.log`（相对工作目录）

@@ -474,6 +474,8 @@ void MainWindow::relayoutGrid() {
 }
 
 void MainWindow::updateVisibleCells() {
+    if (isBackgrounded())
+        return;
     if (!m_stickerScroll || m_currentStickers.isEmpty())
         return;
 
@@ -602,8 +604,7 @@ void MainWindow::hideEvent(QHideEvent *event) {
     // 隐藏即释放（量化见 docs/.ai/changelog [2026-10-25]）：GIF QMovie 是后台内存大头
     // （整文件字节 + 解码帧，实测 GIF 类目隐藏后 150MB 不回落），逐 cell 卸动画复用
     // scroll-out 路径；同时清空缩略图 LRU。cell 保留当前 pixmap → 重开零闪烁。
-    for (auto *cell : std::as_const(m_cellMap))
-        cell->setInViewport(false);
+    suspendView();
     if (m_thumbnailCache)
         m_thumbnailCache->clear();
     logMemoryState("hidden-released");
@@ -627,6 +628,15 @@ void MainWindow::showEvent(QShowEvent *event) {
 }
 
 void MainWindow::changeEvent(QEvent *event) {
+    if (event->type() == QEvent::WindowStateChange) {
+        // 最小化不会触发 hideEvent（Qt 只在显式隐藏/关闭时发）：同样挂起动画，
+        // 否则后台最小化的窗口里的 GIF 仍会持续解码烧 CPU。
+        if (isMinimized()) {
+            suspendView();
+        } else if (isVisible()) {
+            QTimer::singleShot(0, this, &MainWindow::updateCellVisibility);
+        }
+    }
     if (event->type() == QEvent::LanguageChange) {
         // Recent 的内部 key 固定为 "Recent"，只刷新显示名；其余按钮的显示名就是类目名
         for (auto it = m_categoryButtons.begin(); it != m_categoryButtons.end(); ++it) {
@@ -856,8 +866,23 @@ void MainWindow::delayedSearch() {
     performSearch();
 }
 
+bool MainWindow::isBackgrounded() const
+{
+    return !isVisible() || isMinimized();
+}
+
+void MainWindow::suspendView()
+{
+    for (auto *cell : std::as_const(m_cellMap))
+        cell->setInViewport(false);
+}
+
 void MainWindow::updateCellVisibility() {
     if (!m_stickerScroll) return;
+    if (isBackgrounded()) {
+        suspendView();
+        return;
+    }
     updateVisibleCells();
     QRect viewportRect = m_stickerScroll->viewport()->rect();
     for (StickerCell *cell : m_currentCells) {

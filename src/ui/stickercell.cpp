@@ -1,27 +1,24 @@
 #include "stickercell.h"
 
 #include <QApplication>
-#include <QLabel>
-#include <QVBoxLayout>
 #include <QMouseEvent>
 #include <QPainter>
 #include <QDebug>
 #include <QFile>
-#include <QResizeEvent>
 #include <QFileInfo>
 #include <QClipboard>
 #include <QMimeData>
 #include <QTimer>
-#include <QBuffer>
 #include <QFontMetrics>
-#include <QtConcurrent>
+#include <QPointer>
+#include <QtMath>
+#include "animationmanager.h"
 #include "tray.h"
 #include "imageloader.h"
 #include "fsutil.hpp"
-#include "labeltagst.hpp"
 #include <atomic>
 
-// QMovie 创建/销毁计数（[mem] 埋点）：created − destroyed > 0 ⇒ 有动画对象泄漏
+// 异步动画播放器创建/销毁计数（[mem] 埋点）：created − destroyed > 0 ⇒ 有泄漏的活跃播放器
 static std::atomic<int> g_moviesCreated{0};
 static std::atomic<int> g_moviesDestroyed{0};
 int animationMoviesCreated() { return g_moviesCreated.load(); }
@@ -34,55 +31,102 @@ StickerCell::StickerCell(const QString &filePath, int cellSize, QWidget *parent)
       , m_isHighlighted(false)
       , m_hasRealThumbnail(false) {
     setFixedSize(cellSize, cellSize);
-    setAutoFillBackground(true);
-    setBackgroundRole(QPalette::Base);
+    // 整个 cell 由 paintEvent 自绘（背景 + 图像 + 三个角标），单 widget 重绘：
+    // 避免多个重叠 QLabel 每帧连带重绘，显著降低最大化多 GIF 时的主线程开销。
+    setAttribute(Qt::WA_OpaquePaintEvent, true);
 
-    // 图片标签
-    m_imageLabel = new QLabel(this);
-    m_imageLabel->setAlignment(Qt::AlignCenter);
-    m_imageLabel->setScaledContents(false); // 让Qt自动处理缩放
+    const QFileInfo fi(m_filePath);
+    m_fileNameText = fi.completeBaseName();
+    m_sizeText = formatBytes(fi.size());
+    m_tagText = formatFileType(m_filePath);
+    buildOverlayPixmaps();
 
-    // 使用布局确保标签填满整个单元格
-    QVBoxLayout *layout = new QVBoxLayout(this);
-    layout->setContentsMargins(5, 5, 5, 5);
-    layout->setSpacing(0);
-    layout->addWidget(m_imageLabel);
-
-    // 文件类型标签（左下角覆盖）
-    QFileInfo fi(m_filePath);
-    m_tagLabel = new QLabel(formatFileType(m_filePath), this);
-    m_tagLabel->setStyleSheet(kOverlayLabelStyle);
-    m_tagLabel->adjustSize();
-    m_tagLabel->move(7, cellSize - m_tagLabel->height() - 7);
-    m_tagLabel->hide();
-
-    // 文件名标签（左上角覆盖，不含后缀）
-    m_fileNameLabel = new QLabel(fi.completeBaseName(), this);
-    m_fileNameLabel->setStyleSheet(kOverlayLabelStyle);
-    QFontMetrics nameFm(m_fileNameLabel->font());
-    m_fileNameLabel->setText(nameFm.elidedText(fi.completeBaseName(), Qt::ElideRight, cellSize - 24));
-    m_fileNameLabel->adjustSize();
-    m_fileNameLabel->move(7, 7);
-
-    // 文件大小标签（右下角覆盖）
-    m_sizeLabel = new QLabel(formatBytes(fi.size()), this);
-    m_sizeLabel->setStyleSheet(kOverlayLabelStyle);
-    m_sizeLabel->adjustSize();
-    m_sizeLabel->move(cellSize - m_sizeLabel->width() - 7,
-                      cellSize - m_sizeLabel->height() - 7);
-
-    // 初始设置为占位图
     setPlaceholder();
 }
 
+static QPixmap makeOverlayPixmap(const QFont &baseFont, const QString &text, qreal dpr)
+{
+    QFont overlayFont = baseFont;
+    overlayFont.setPixelSize(10);
+    const QFontMetrics fm(overlayFont);
+    const int w = fm.horizontalAdvance(text) + 10;
+    const int h = fm.height() + 2;
+
+    QPixmap pixmap(QSize(qCeil(w * dpr), qCeil(h * dpr)));
+    pixmap.setDevicePixelRatio(dpr);
+    pixmap.fill(Qt::transparent);
+
+    QPainter p(&pixmap);
+    p.setRenderHint(QPainter::Antialiasing, true);
+    p.setPen(Qt::NoPen);
+    p.setBrush(QColor(0, 0, 0, 150));
+    p.drawRoundedRect(QRectF(0, 0, w, h), 3, 3);
+    p.setPen(Qt::white);
+    p.setFont(overlayFont);
+    p.drawText(QRectF(5, 1, w - 10, h - 2), Qt::AlignVCenter | Qt::AlignLeft, text);
+    return pixmap;
+}
+
+void StickerCell::buildOverlayPixmaps()
+{
+    const qreal dpr = devicePixelRatioF();
+    const QFont baseFont = font();
+    QFont overlayFont = baseFont;
+    overlayFont.setPixelSize(10);
+    const QFontMetrics fm(overlayFont);
+    const QString elided = fm.elidedText(m_fileNameText, Qt::ElideRight, m_cellSize - 24);
+    m_nameOverlay = makeOverlayPixmap(baseFont, elided, dpr);
+    m_tagOverlay = makeOverlayPixmap(baseFont, m_tagText, dpr);
+    m_sizeOverlay = makeOverlayPixmap(baseFont, m_sizeText, dpr);
+}
+
 StickerCell::~StickerCell() {
-    // 关键修复（2026-10-25 隐藏后 private bytes 不回落排查）：必须走 unloadAnimation()
-    // 完整删除。此前只 m_movie->stop() —— m_movie 与 QBuffer 互为 parent（环）且不挂在
-    // cell 下，cell 被 delete（滚动剪枝 / clearStickerCells 切类目）即整环泄漏
-    // （QMovie + 整个 GIF 文件 QBuffer + 解码器，实测每轮切类目线性 +60MB，
-    // 5 轮 leaked=96 且隐藏后 priv 平线不回落）。unloadAnimation 里的 delete m_movie
-    // 会连带析构其 child QBuffer，断开环。
+    // 注销异步播放器：取消后台解码任务并释放帧队列，回调里用 QPointer 防悬空
     unloadAnimation();
+}
+
+void StickerCell::paintEvent(QPaintEvent *event)
+{
+    Q_UNUSED(event);
+    QPainter painter(this);
+
+    const QColor baseColor = palette().color(QPalette::Base);
+    if (m_isHighlighted) {
+        const QColor hl = palette().color(QPalette::Highlight);
+        painter.fillRect(rect(), hl.lighter(180));
+        painter.setPen(QPen(hl, 2));
+        painter.drawRect(rect().adjusted(1, 1, -1, -1));
+    } else {
+        painter.fillRect(rect(), baseColor);
+    }
+
+    const QRect imageArea(5, 5, m_cellSize - 10, m_cellSize - 10);
+    if (!m_currentPixmap.isNull()) {
+        const QSize pixSize = m_currentPixmap.size();
+        const QPoint topLeft(imageArea.x() + (imageArea.width() - pixSize.width()) / 2,
+                             imageArea.y() + (imageArea.height() - pixSize.height()) / 2);
+        painter.drawPixmap(topLeft, m_currentPixmap);
+    } else {
+        painter.setPen(palette().color(QPalette::Text));
+        painter.drawText(imageArea, Qt::AlignCenter, QStringLiteral("..."));
+    }
+
+    // 角标：预渲染小贴图（10px 白字 + 半透明黑底圆角），动画重绘只做 alpha 贴图
+    const auto overlaySize = [](const QPixmap &pm) {
+        return pm.deviceIndependentSize().toSize();
+    };
+    if (m_showFileName && !m_nameOverlay.isNull()) {
+        painter.drawPixmap(QPoint(7, 7), m_nameOverlay);
+    }
+    if (m_showTag && m_hasRealThumbnail && !m_tagOverlay.isNull()) {
+        const QSize sz = overlaySize(m_tagOverlay);
+        painter.drawPixmap(QPoint(7, m_cellSize - sz.height() - 7), m_tagOverlay);
+    }
+    if (m_showFileSize && !m_sizeOverlay.isNull()) {
+        const QSize sz = overlaySize(m_sizeOverlay);
+        painter.drawPixmap(QPoint(m_cellSize - sz.width() - 7, m_cellSize - sz.height() - 7),
+                           m_sizeOverlay);
+    }
 }
 
 void StickerCell::setThumbnail(const QPixmap &pixmap) {
@@ -93,83 +137,44 @@ void StickerCell::setThumbnail(const QPixmap &pixmap) {
 
     m_currentPixmap = pixmap;
     m_hasRealThumbnail = true;
+    update();
 
-    // 缩略图已在加载线程按 cell 尺寸缩放好，直接显示
-    m_imageLabel->setPixmap(pixmap);
-    if (m_showTag) m_tagLabel->show();
-
-    if (m_animateEnabled && ImageLoader::isAnimated(m_filePath) && m_inViewport) {
+    if (m_animateEnabled && m_inViewport && isVisible() && ImageLoader::isAnimated(m_filePath)) {
         loadAnimation();
     }
-
-    // 强制更新显示
-    m_imageLabel->update();
-    update();
-    qDebug() << "StickerCell: Thumbnail set, size:" << pixmap.size();
 }
 
 void StickerCell::setPlaceholder() {
-    // 创建一个简单的占位图
-    // QPixmap placeholder(m_cellSize - 10, m_cellSize - 10);
-    // placeholder.fill(Qt::transparent); // 使用透明背景，避免覆盖
-    //
-    // m_imageLabel->setPixmap(placeholder);
-    m_imageLabel->clear();
-    m_imageLabel->setText("..."); // 或者显示加载中
-    m_tagLabel->hide();
+    m_currentPixmap = QPixmap();
     m_hasRealThumbnail = false;
+    update();
 }
 
 void StickerCell::loadAnimation() {
-    if (m_animWatcher || m_movie) return;
+    if (m_animationId) return;
+    if (!m_animateEnabled || !m_inViewport || !isVisible()) return;
+    if (!ImageLoader::isAnimated(m_filePath)) return;
 
-    QString filePath = m_filePath;
-    m_animWatcher = new QFutureWatcher<QByteArray>(this);
-    connect(m_animWatcher, &QFutureWatcher<QByteArray>::finished, this, [this]() {
-        if (!m_animWatcher || m_animWatcher->isCanceled()) return;
-        QByteArray data = m_animWatcher->result();
-        m_animWatcher->deleteLater();
-        m_animWatcher = nullptr;
-        if (data.isEmpty() || !m_inViewport) {
-            // 不可见则不创建 QMovie，丢弃数据
-            return;
-        }
-        auto *buffer = new QBuffer();
-        buffer->setData(data);
-        m_movie = new QMovie(buffer);
-        ++g_moviesCreated;
-        // 默认 CacheNone — 只保留当前帧，不缓存全部帧到内存
-        buffer->setParent(m_movie);
-        connect(m_movie, &QMovie::frameChanged, this, [this](int) {
-            if (!m_movie) return;
-            QPixmap framePix = m_movie->currentPixmap();
-            if (framePix.isNull()) return;
-            QSize labelSize = m_imageLabel->size();
-            if (labelSize.isEmpty()) return;
-            m_imageLabel->setPixmap(framePix.scaled(
-                labelSize, Qt::KeepAspectRatio, Qt::SmoothTransformation));
+    const QSize targetSize(m_cellSize - 10, m_cellSize - 10);
+    if (targetSize.isEmpty()) return;
+
+    QPointer<StickerCell> self(this);
+    m_animationId = AnimationManager::instance().startAnimation(
+        m_filePath, targetSize, [self](const QPixmap &frame) {
+            if (!self || !self->m_animationId || frame.isNull()) return;
+            self->m_currentPixmap = frame;
+            self->update();
         });
-        m_movie->start();
-    });
-    m_animWatcher->setFuture(QtConcurrent::run([filePath]() -> QByteArray {
-        QFile file(filePath);
-        if (!file.open(QIODevice::ReadOnly)) return {};
-        return file.readAll();
-    }));
+    if (!m_animationId) return;
+    ++g_moviesCreated;
 }
 
 void StickerCell::unloadAnimation() {
-    if (m_animWatcher) {
-        m_animWatcher->cancel();
-        delete m_animWatcher;
-        m_animWatcher = nullptr;
-    }
-    if (m_movie) {
-        m_movie->stop();
-        delete m_movie;
-        m_movie = nullptr;
-        ++g_moviesDestroyed;
-    }
+    if (!m_animationId) return;
+    const quint64 id = m_animationId;
+    m_animationId = 0;
+    AnimationManager::instance().stopAnimation(id);
+    ++g_moviesDestroyed;
 }
 
 void StickerCell::setAnimateEnabled(bool enabled) {
@@ -180,9 +185,11 @@ void StickerCell::setAnimateEnabled(bool enabled) {
 }
 
 void StickerCell::setInViewport(bool visible) {
-    if (m_inViewport == visible) return;
-    m_inViewport = visible;
-    if (visible && m_animateEnabled) {
+    // 只有"在可见视口内"才算激活：未显示/隐藏/最小化的窗口不启动 GIF 动画
+    const bool active = visible && isVisible();
+    if (m_inViewport == active) return;
+    m_inViewport = active;
+    if (active && m_animateEnabled) {
         if (ImageLoader::isAnimated(m_filePath)) {
             loadAnimation();
         }
@@ -192,37 +199,26 @@ void StickerCell::setInViewport(bool visible) {
 }
 
 void StickerCell::setShowTag(bool show) {
+    if (m_showTag == show) return;
     m_showTag = show;
-    if (show && m_hasRealThumbnail) {
-        m_tagLabel->show();
-    } else {
-        m_tagLabel->hide();
-    }
+    update();
 }
 
 void StickerCell::setShowFileName(bool show) {
+    if (m_showFileName == show) return;
     m_showFileName = show;
-    m_fileNameLabel->setVisible(show);
+    update();
 }
 
 void StickerCell::setShowFileSize(bool show) {
+    if (m_showFileSize == show) return;
     m_showFileSize = show;
-    m_sizeLabel->setVisible(show);
+    update();
 }
 
 void StickerCell::setHighlighted(bool on) {
     if (m_isHighlighted == on) return;
     m_isHighlighted = on;
-    if (on) {
-        QColor hl = QApplication::palette().color(QPalette::Highlight);
-        QString ss = QString("QFrame { background-color: %1; border: 2px solid %2; }")
-                          .arg(hl.lighter(180).name()).arg(hl.name());
-        qDebug() << "[CELL] setHighlighted ON:" << m_filePath << "bg=" << hl.lighter(180).name() << "border=" << hl.name() << "ss=" << ss;
-        setStyleSheet(ss);
-    } else {
-        qDebug() << "[CELL] setHighlighted OFF:" << m_filePath;
-        setStyleSheet(QString());
-    }
     update();
 }
 
@@ -305,18 +301,4 @@ void StickerCell::mouseDoubleClickEvent(QMouseEvent *event) {
 
     // 发射双击信号
     emit doubleClicked(m_filePath);
-}
-
-void StickerCell::resizeEvent(QResizeEvent *event) {
-    QFrame::resizeEvent(event);
-
-    QSize labelSize = m_imageLabel->size();
-
-    if (m_movie && m_movie->state() == QMovie::Running) {
-        QPixmap framePix = m_movie->currentPixmap();
-        if (!framePix.isNull()) {
-            m_imageLabel->setPixmap(framePix.scaled(
-                labelSize, Qt::KeepAspectRatio, Qt::SmoothTransformation));
-        }
-    }
 }

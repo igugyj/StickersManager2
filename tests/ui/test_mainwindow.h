@@ -27,6 +27,12 @@ private slots:
     void keepOpenAfterCopyKeepsWindowAndView();
     void sortToolbarReordersGridAndPersists();
     void recentViewDisablesSortControls();
+    void hiddenWindowDoesNotAnimateGif();
+    void minimizeSuspendsAnimationsAndRestoreResumes();
+    void asyncAnimationDeliversFramesOnGuiThreadAndStops();
+    void asyncAnimationStopBeforeFirstFrameCancelsTask();
+    void singleFrameGifStopsAfterFirstFrame();
+    void allVisibleGifCellsAnimateAndHideReleasesAll();
     void rightClickOpensPreviewAndLeftClickSwitches();
     void deadPathPromptsAndReplacesEntryInPlace();
     void recoveredPathDoesNotPromptOnRestart();
