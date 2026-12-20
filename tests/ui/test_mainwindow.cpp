@@ -3,6 +3,7 @@
 #include "testutils.h"
 #include "testdir.h"
 
+#include "animationmanager.h"
 #include "categorybutton.h"
 #include "configmanager.h"
 #include "filedialoghelper.h"
@@ -20,6 +21,7 @@
 #include <QComboBox>
 #include <QLineEdit>
 #include <QPointer>
+#include <QThread>
 #include <QToolButton>
 #include <QTest>
 
@@ -47,7 +49,7 @@ QString recentFilePath(const QString &configDir, const QString &libraryPath)
     return QDir(configDir).filePath("recent_" + hash + ".json");
 }
 
-// 默认配置里 animateThumbnails = false：GIF 动画用例需显式打开才走 QMovie 路径
+// 默认配置里 animateThumbnails = false：GIF 动画用例需显式打开才走异步动画路径
 void enableAnimatedThumbnails(ConfigManager &config)
 {
     QJsonObject cfg = config.config();
@@ -421,6 +423,107 @@ void TestMainWindow::minimizeSuspendsAnimationsAndRestoreResumes()
     window.showNormal();
     QTRY_VERIFY(!window.isMinimized());
     QTRY_VERIFY(animCell->isAnimationLoaded());
+}
+
+void TestMainWindow::asyncAnimationDeliversFramesOnGuiThreadAndStops()
+{
+    const QString path = TestUtils::writeFile(
+        QDir(m_root->path()).filePath("async_anim.gif"), TestUtils::tinyGif());
+    auto &manager = AnimationManager::instance();
+    const int baseline = manager.activeAnimationCount();
+
+    int frames = 0;
+    bool wrongThread = false;
+    const quint64 id = manager.startAnimation(
+        path, QSize(64, 64), [&](const QPixmap &frame) {
+            if (frame.isNull())
+                return;
+            ++frames;
+            if (QThread::currentThread() != qApp->thread())
+                wrongThread = true;
+        });
+    QVERIFY(id != 0);
+    QCOMPARE(manager.activeAnimationCount(), baseline + 1);
+
+    // 两帧 GIF 会循环解码，后台工作线程交付多帧到 GUI 线程
+    QTRY_VERIFY_WITH_TIMEOUT(frames >= 3, 3000);
+    QVERIFY(!wrongThread);
+
+    manager.stopAnimation(id);
+    QCOMPARE(manager.activeAnimationCount(), baseline);
+    const int framesAtStop = frames;
+    QTest::qWait(150);
+    QCOMPARE(frames, framesAtStop);
+}
+
+void TestMainWindow::asyncAnimationStopBeforeFirstFrameCancelsTask()
+{
+    const QString path = TestUtils::writeFile(
+        QDir(m_root->path()).filePath("cancel_anim.gif"), TestUtils::tinyGif());
+    auto &manager = AnimationManager::instance();
+    const int baseline = manager.activeAnimationCount();
+
+    int frames = 0;
+    const quint64 id = manager.startAnimation(
+        path, QSize(64, 64), [&](const QPixmap &) { ++frames; });
+    QVERIFY(id != 0);
+    // 首帧尚未派发就注销：后台解码任务必须安全取消，不再回调
+    manager.stopAnimation(id);
+    QCOMPARE(manager.activeAnimationCount(), baseline);
+    QTest::qWait(150);
+    QCOMPARE(frames, 0);
+}
+
+void TestMainWindow::singleFrameGifStopsAfterFirstFrame()
+{
+    const QString path = TestUtils::writeFile(
+        QDir(m_root->path()).filePath("single_anim.gif"), TestUtils::tinySingleFrameGif());
+    auto &manager = AnimationManager::instance();
+    const int baseline = manager.activeAnimationCount();
+
+    int frames = 0;
+    const quint64 id = manager.startAnimation(
+        path, QSize(64, 64), [&](const QPixmap &) { ++frames; });
+    QVERIFY(id != 0);
+    QTRY_VERIFY_WITH_TIMEOUT(frames >= 1, 3000);
+    // 单帧 GIF 只交付首帧后标记 finished，不会循环空转占 CPU
+    QTest::qWait(350);
+    QCOMPARE(frames, 1);
+
+    manager.stopAnimation(id);
+    QCOMPARE(manager.activeAnimationCount(), baseline);
+}
+
+void TestMainWindow::allVisibleGifCellsAnimateAndHideReleasesAll()
+{
+    const QString lib = TestUtils::makeDir(m_root->path(), "lib_gif_many");
+    for (int i = 0; i < 8; ++i) {
+        TestUtils::writeFile(
+            QDir(lib).filePath(QString("cat/anim_%1.gif").arg(i)),
+            TestUtils::tinyGif());
+    }
+    makeConfig({lib});
+    enableAnimatedThumbnails(*m_config);
+
+    auto &manager = AnimationManager::instance();
+    const int baseline = manager.activeAnimationCount();
+    {
+        MainWindow window(m_config.get(), m_config->getLibraries()[0]);
+        window.show();
+        QTRY_COMPARE(window.findChildren<StickerCell *>().size(), 8);
+
+        const auto cells = window.findChildren<StickerCell *>();
+        for (StickerCell *cell : cells)
+            QTRY_VERIFY_WITH_TIMEOUT(cell->isAnimationLoaded(), 3000);
+        QTRY_COMPARE(manager.activeAnimationCount(), baseline + 8);
+
+        // 隐藏立即注销全部播放器并取消后台解码
+        window.hide();
+        QTRY_COMPARE(manager.activeAnimationCount(), baseline);
+        for (StickerCell *cell : cells)
+            QVERIFY(!cell->isAnimationLoaded());
+    }
+    QCOMPARE(manager.activeAnimationCount(), baseline);
 }
 
 void TestMainWindow::rightClickOpensPreviewAndLeftClickSwitches()

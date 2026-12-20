@@ -24,6 +24,13 @@ inline QByteArray tinyGif()
         "R0lGODlhAQABAIAAAAAAAP///yH/C05FVFNDQVBFMi4wAwEAAAAh+QQACgAAACwAAAAAAQABAAACAkQBACH5BAAKAAAALAAAAAABAAEAAAICRAEAOw==");
 }
 
+// 单帧 1x1 GIF：扩展名会被判为动画，但解码器只有一帧，播放器解码一次后必须停止
+inline QByteArray tinySingleFrameGif()
+{
+    return QByteArray::fromBase64(
+        "R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7");
+}
+
 inline QString makeDir(const QString &parent, const QString &relative)
 {
     const QString path = QDir(parent).filePath(relative);

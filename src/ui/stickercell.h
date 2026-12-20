@@ -4,10 +4,6 @@
 #include <QFrame>
 #include <QString>
 #include <QPixmap>
-#include <QMovie>
-#include <QFutureWatcher>
-
-class QLabel;
 
 class StickerCell : public QFrame {
     Q_OBJECT
@@ -25,7 +21,7 @@ public:
                    ? 0
                    : qint64(m_currentPixmap.width()) * m_currentPixmap.height() * m_currentPixmap.depth() / 8;
     }
-    bool isAnimationLoaded() const { return m_movie != nullptr; }
+    bool isAnimationLoaded() const { return m_animationId != 0; }
 
     void setThumbnail(const QPixmap &pixmap);
 
@@ -58,19 +54,24 @@ protected:
 
     void mouseDoubleClickEvent(QMouseEvent *event) override;
 
-    void resizeEvent(QResizeEvent *event) override; // 添加重绘事件
+    void paintEvent(QPaintEvent *event) override;
 
 private:
     void loadAnimation();
     void unloadAnimation();
+    void buildOverlayPixmaps();
+
     QString m_filePath;
-    QLabel *m_imageLabel;
-    QLabel *m_tagLabel;
-    QLabel *m_fileNameLabel;
-    QLabel *m_sizeLabel;
+    QString m_fileNameText;
+    QString m_sizeText;
+    QString m_tagText;
+    QPixmap m_currentPixmap; // 当前显示图（缩略图或动画帧）
+    // 角标预渲染成小 QPixmap：动画帧重绘时只做贴图，不再每帧排版文字/圆角
+    QPixmap m_nameOverlay;
+    QPixmap m_tagOverlay;
+    QPixmap m_sizeOverlay;
     bool m_isHighlighted;
     int m_cellSize;
-    QPixmap m_currentPixmap; // 保存当前图片
     bool m_hasRealThumbnail; // 标记是否有真实缩略图
     bool m_animateEnabled = false;
     bool m_inViewport = false; // 默认不在可见视口：隐藏/未显示窗口不会启动动画
@@ -79,12 +80,11 @@ private:
     bool m_showFileSize = true;
     bool m_highlightEnabled = true;
     bool m_copyOnDblClick = true;
-    QMovie *m_movie = nullptr;
-    QFutureWatcher<QByteArray> *m_animWatcher = nullptr;
+    quint64 m_animationId = 0; // AnimationManager 播放器 id（0 = 未加载）
 };
 
-// 内存量化埋点：QMovie 创建/销毁全局计数（[mem] 行输出 mCreated/mDestroyed，
-// 差值 > 0 即存在未释放的动画对象 —— 2026-10-25 隐藏后 private bytes 不回落排查）
+// 内存量化埋点：动画播放器创建/销毁全局计数（沿用原 QMovie 埋点命名，
+// [mem] 行输出 mCreated/mDestroyed，差值 > 0 即存在未释放的动画）
 int animationMoviesCreated();
 int animationMoviesDestroyed();
 
