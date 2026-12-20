@@ -98,7 +98,7 @@ void StickerCell::setThumbnail(const QPixmap &pixmap) {
     m_imageLabel->setPixmap(pixmap);
     if (m_showTag) m_tagLabel->show();
 
-    if (m_animateEnabled && ImageLoader::isAnimated(m_filePath) && m_inViewport) {
+    if (m_animateEnabled && m_inViewport && isVisible() && ImageLoader::isAnimated(m_filePath)) {
         loadAnimation();
     }
 
@@ -180,9 +180,11 @@ void StickerCell::setAnimateEnabled(bool enabled) {
 }
 
 void StickerCell::setInViewport(bool visible) {
-    if (m_inViewport == visible) return;
-    m_inViewport = visible;
-    if (visible && m_animateEnabled) {
+    // 只有"在可见视口内"才算激活：未显示/隐藏/最小化的窗口不启动 GIF 动画
+    const bool active = visible && isVisible();
+    if (m_inViewport == active) return;
+    m_inViewport = active;
+    if (active && m_animateEnabled) {
         if (ImageLoader::isAnimated(m_filePath)) {
             loadAnimation();
         }

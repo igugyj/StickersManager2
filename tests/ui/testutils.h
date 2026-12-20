@@ -17,6 +17,13 @@ inline QByteArray tinyPng()
         "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==");
 }
 
+// 2 帧 1x1 动画 GIF（NETSCAPE loop + 两帧），用于验证后台状态不启动 QMovie
+inline QByteArray tinyGif()
+{
+    return QByteArray::fromBase64(
+        "R0lGODlhAQABAIAAAAAAAP///yH/C05FVFNDQVBFMi4wAwEAAAAh+QQACgAAACwAAAAAAQABAAACAkQBACH5BAAKAAAALAAAAAABAAEAAAICRAEAOw==");
+}
+
 inline QString makeDir(const QString &parent, const QString &relative)
 {
     const QString path = QDir(parent).filePath(relative);

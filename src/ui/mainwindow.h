@@ -95,6 +95,8 @@ private:
     QString windowTitleText() const; // 品牌名不翻译，库目录名来自当前路径
     void logMemoryState(const char *reason); // 内存量化埋点（hide/show 时输出驻留明细）
     void refreshEffectiveSettings();
+    bool isBackgrounded() const;
+    void suspendView();
     QWidget *createCategoryPanel();
     QWidget *createStickerPanel();
     void loadLibrary();

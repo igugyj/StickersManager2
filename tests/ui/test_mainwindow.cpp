@@ -47,6 +47,19 @@ QString recentFilePath(const QString &configDir, const QString &libraryPath)
     return QDir(configDir).filePath("recent_" + hash + ".json");
 }
 
+// 默认配置里 animateThumbnails = false：GIF 动画用例需显式打开才走 QMovie 路径
+void enableAnimatedThumbnails(ConfigManager &config)
+{
+    QJsonObject cfg = config.config();
+    QJsonObject def = cfg.value("default").toObject();
+    QJsonObject behavior = def.value("behavior").toObject();
+    behavior["animateThumbnails"] = true;
+    def["behavior"] = behavior;
+    cfg["default"] = def;
+    config.setConfig(cfg);
+    config.saveConfig();
+}
+
 QStringList gridOrder(MainWindow &window)
 {
     auto cells = window.findChildren<StickerCell *>();
@@ -348,6 +361,66 @@ void TestMainWindow::recentViewDisablesSortControls()
     QTRY_VERIFY(combo->isEnabled());
     QVERIFY(orderBtn->isEnabled());
     QTRY_COMPARE(gridOrder(window), (QStringList{"a.png", "b.png"}));
+}
+
+void TestMainWindow::hiddenWindowDoesNotAnimateGif()
+{
+    const QString lib = TestUtils::makeDir(m_root->path(), "lib_gif_hidden");
+    TestUtils::writeFile(QDir(lib).filePath("cat/anim.gif"), TestUtils::tinyGif());
+    TestUtils::writeSticker(lib, "cat", "still.png");
+    makeConfig({lib});
+    enableAnimatedThumbnails(*m_config);
+
+    const int liveBefore = animationMoviesCreated() - animationMoviesDestroyed();
+    {
+        MainWindow window(m_config.get(), m_config->getLibraries()[0]);
+
+        // 未显示的窗口（托盘后台常驻）：不创建 cell、不启动任何 GIF 动画
+        QTest::qWait(150);
+        QCOMPARE(window.findChildren<StickerCell *>().size(), 0);
+        QCOMPARE(animationMoviesCreated() - animationMoviesDestroyed(), liveBefore);
+
+        // 首次显示仍正常播放首屏 GIF
+        window.show();
+        QTRY_VERIFY(cellNamed(window, "anim.gif"));
+        StickerCell *animCell = cellNamed(window, "anim.gif");
+        QTRY_VERIFY(animCell->isAnimationLoaded());
+
+        // 隐藏（关闭/热键）释放动画
+        window.hide();
+        QTRY_VERIFY(!animCell->isAnimationLoaded());
+        QCOMPARE(animationMoviesCreated() - animationMoviesDestroyed(), liveBefore);
+
+        // 隐藏状态下重建（托盘 Rescan / 应用设置）也不能重新起动画
+        window.reloadLibrary();
+        QTest::qWait(150);
+        QCOMPARE(window.findChildren<StickerCell *>().size(), 0);
+        QCOMPARE(animationMoviesCreated() - animationMoviesDestroyed(), liveBefore);
+    }
+    QCOMPARE(animationMoviesCreated() - animationMoviesDestroyed(), liveBefore);
+}
+
+void TestMainWindow::minimizeSuspendsAnimationsAndRestoreResumes()
+{
+    const QString lib = TestUtils::makeDir(m_root->path(), "lib_gif_minimize");
+    TestUtils::writeFile(QDir(lib).filePath("cat/anim.gif"), TestUtils::tinyGif());
+    makeConfig({lib});
+    enableAnimatedThumbnails(*m_config);
+
+    MainWindow window(m_config.get(), m_config->getLibraries()[0]);
+    window.show();
+    QTRY_VERIFY(cellNamed(window, "anim.gif"));
+    StickerCell *animCell = cellNamed(window, "anim.gif");
+    QTRY_VERIFY(animCell->isAnimationLoaded());
+
+    // 最小化不触发 hideEvent：仍需挂起动画，恢复后继续播放
+    window.showMinimized();
+    QTRY_VERIFY(window.isMinimized());
+    QTRY_VERIFY(!animCell->isAnimationLoaded());
+
+    window.showNormal();
+    QTRY_VERIFY(!window.isMinimized());
+    QTRY_VERIFY(animCell->isAnimationLoaded());
 }
 
 void TestMainWindow::rightClickOpensPreviewAndLeftClickSwitches()

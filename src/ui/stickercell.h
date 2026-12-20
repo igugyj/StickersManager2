@@ -73,7 +73,7 @@ private:
     QPixmap m_currentPixmap; // 保存当前图片
     bool m_hasRealThumbnail; // 标记是否有真实缩略图
     bool m_animateEnabled = false;
-    bool m_inViewport = true;
+    bool m_inViewport = false; // 默认不在可见视口：隐藏/未显示窗口不会启动动画
     bool m_showTag = true;
     bool m_showFileName = true;
     bool m_showFileSize = true;

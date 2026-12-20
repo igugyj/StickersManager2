@@ -27,6 +27,8 @@ private slots:
     void keepOpenAfterCopyKeepsWindowAndView();
     void sortToolbarReordersGridAndPersists();
     void recentViewDisablesSortControls();
+    void hiddenWindowDoesNotAnimateGif();
+    void minimizeSuspendsAnimationsAndRestoreResumes();
     void rightClickOpensPreviewAndLeftClickSwitches();
     void deadPathPromptsAndReplacesEntryInPlace();
     void recoveredPathDoesNotPromptOnRestart();
