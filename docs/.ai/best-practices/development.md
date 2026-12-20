@@ -26,13 +26,14 @@
 ## 热路径纪律
 
 - `updateVisibleCells` / `updateCellVisibility` 是滚动热路径：**只读 `m_eff`**，禁止 QJsonObject 查找
-- 缩略图/图像解码绝不走 UI 线程（AsyncThumbnailLoader）
-- 离屏 GIF 必须卸载（setInViewport 对称调用）
+- 缩略图/图像解码绝不走 UI 线程（AsyncThumbnailLoader）；GIF 解码/缩放在 `AnimationManager` worker 线程，GUI 只做 16ms 帧泵与贴图
+- 离屏 GIF 必须卸载（setInViewport 对称调用）；隐藏/最小化/从未显示的窗口零动画（`isBackgrounded()` / `suspendView()`）
 
 ## 线程与信号
 
 - worker 线程 → GUI：`notifyTray()`（QueuedConnection），禁止直接碰托盘
-- QBuffer 给 QMovie 当 parent，保证 outlive
+- `AnimationManager`：worker 只解码/缩放入队，`SharedState.frames` 只在 GUI 线程出队/回调；`stopAnimation(id)` 必须置 `cancelled` 并清空帧队列，回调用 `QPointer` 防悬空
+- QBuffer 必须 outlive QMovie：仅存的 `ImagePreviewDialog` 路径把 buffer 设为 movie 的 parent（网格 GIF 已改由 `AnimationManager` 管理，见 [modules/core-image.md](../modules/core-image.md)）
 - QPointer 管对话框生命周期（settingsDlg、m_previewDlg），配 WA_DeleteOnClose
 
 ## 命名与结构

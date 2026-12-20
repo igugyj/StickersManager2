@@ -4,6 +4,23 @@
 
 ---
 
+## [2026-12-20]
+
+### 性能：异步 GIF 动画 + 自绘 StickerCell + 后台/最小化零动画（v2.12.0）
+
+- **异步动画**：新增 `src/core/animationmanager.h/.cpp`（单例，挂在 `QCoreApplication` 下）
+  - 专用 `QThreadPool`（`qBound(2, QThread::idealThreadCount()/2, 4)` worker）执行 `AnimationDecodeTask`：`QImageReader` 批量顺序解码（每批最多 4 帧），在 worker 线程按目标尺寸缩放（`KeepAspectRatio` + `SmoothTransformation`）并转换为 `Format_ARGB32_Premultiplied`
+  - GUI 线程只有共享 16ms `CoarseTimer` 泵（有未完成播放器或待交付帧时才运行）：每个播放器每拍至多交付一帧、落后跳帧；按 48MB 全局帧预算计算高/低水位（`perPlayer / bytesPerFrame`，highWater 钳制 2..12，lowWater = highWater/2），队列 ≤ lowWater 才派发新解码任务
+  - `delayMs` 钳制 20..1000（0/未知 → 100）；多帧 GIF 循环续读；仅一帧可解码的 `.gif` 在首帧后置 `finished`（不再无限解码循环）；`reader` 在完成/取消时释放
+  - `startAnimation(filePath, targetSize, onFrame)` 返回播放器 id；`stopAnimation(id)` 置 `cancelled` 并清空帧队列，worker 在解码/入队点检查 `cancelled`，完成仅在未取消时唤醒泵；`activeAnimationCount()` 供测试/诊断
+- **StickerCell 自绘**：不再使用子 `QLabel`、布局或 `QMovie`，改为单个 `WA_OpaquePaintEvent` widget 在 `paintEvent` 绘制背景/高亮/当前 pixmap/三个角标；文件名、类型、大小角标按 DPR 各自预渲染到 `m_nameOverlay` / `m_tagOverlay` / `m_sizeOverlay` 缓存 pixmap，动画帧只 blit 缓存贴图
+  - `setInViewport()` 滚入时 `loadAnimation()`（`AnimationManager::startAnimation`），滚出时 `unloadAnimation()`（`stopAnimation`）；`setAnimateEnabled(false)` 同样卸载；析构必须走 `unloadAnimation()`，回调用 `QPointer` 防悬空
+- **后台/最小化零动画**：`MainWindow::isBackgrounded()`（不可见或最小化）守卫 `updateVisibleCells()` / `updateCellVisibility()`；从未显示过的后台窗口不创建 cell / 不加载缩略图 / 不启动 GIF；`changeEvent(WindowStateChange)` 最小化时 `suspendView()`；`hideEvent` 对全部 cell `setInViewport(false)` + `ThumbnailCache::clear()`（保留 `m_currentPixmap` 零闪烁）；`showEvent` 恢复；隐藏后播放器计数 `mCreated == mDestroyed`
+- **`ImagePreviewDialog`**：保留 `QMovie + QBuffer` 路径（buffer 仍为 movie parent；`delete m_movie` 断环 + `WA_DeleteOnClose`）
+- **测试**：新增 `asyncAnimationDeliversFramesOnGuiThreadAndStops`、`asyncAnimationStopBeforeFirstFrameCancelsTask`、`singleFrameGifStopsAfterFirstFrame`、`allVisibleGifCellsAnimateAndHideReleasesAll`、`minimizeSuspendsAnimationsAndRestoreResumes`；`sm_add_test()` 为 GUI 测试部署 Qt `imageformats` 插件（`qgif.dll` 等）；`ctest --output-on-failure` **9/9 通过**
+- **文档与版本**：`AGENTS.md` 架构章节更新；`docs/.ai`（index、changelog、modules/core-image、modules/ui-mainwindow、core/architecture、best-practices/development）；`CHANGELOG.md` 顶部新增 `v2.11.1 → v2.12.0 (2026.12.20)`，`src/appinfo.h` 与 `pkg.iss` 同步为 `2.12.0`
+- **实测（Release，70-GIF 重库）**：滚动 10s CPU ~35s、GUI ping 平均 7.2ms、隐藏 5s CPU 0ms、播放器 63 创建 / 63 销毁、private memory 隐藏后 152MB → `decay+1s` 23MB；自绘后 102-GIF 库 10s CPU 16.8s、平均 ping 2.3ms
+
 ## [2026-12-08]
 
 ### 功能：界面主题切换 + 贴纸列表排序 + 复制后保持窗口打开

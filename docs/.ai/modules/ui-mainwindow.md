@@ -11,7 +11,7 @@
 | `src/ui/mainwindow.h` | `EffectiveSettings` 结构（:23）、成员、槽/私有方法声明 |
 | `src/ui/mainwindow.cpp` | initUI、populateCategories、updateVisibleCells、搜索、排序工具栏、事件 |
 | `src/core/stickersort.h/.cpp` | `sortedStickerPaths()`：排序键（QCollator 名称 / 修改时间 / 大小）+ 方向 |
-| `src/ui/stickercell.h/.cpp` | 贴纸单元格：缩略图 + 名称/大小/类型标签 + GIF 生命周期 |
+| `src/ui/stickercell.h/.cpp` | 贴纸单元格：自绘单 widget（缩略图/名称/大小/类型角标预渲染 pixmap）+ 异步 GIF 播放器（`setInViewport` 启停） |
 | `src/ui/categorybutton.h/.cpp` | 分类按钮：名称/计数 + 可选时钟图标 |
 | `src/core/highlighmanager.h` | HighlightManager：路径驱动高亮，单一状态源 |
 
@@ -19,8 +19,8 @@
 
 ```
 m_config + LibraryConfig → 构造 → loadLibrary()（StickerLibrary 扫描）→ populateCategories()
-显示分类 → displayStickers → relayoutGrid → updateVisibleCells（只建视口内 StickerCell）→ refresh()
-滚动 → recalculateGridColumns → updateCellVisibility → setInViewport（GIF 装卸）
+显示分类 → displayStickers → relayoutGrid → updateVisibleCells（只建视口内 StickerCell；`isBackgrounded()` 时不创建）→ refresh()
+滚动 → recalculateGridColumns → updateCellVisibility → setInViewport（GIF 启停；后台时不启动）
 搜索 → onSearchTextChanged → delayedSearch（QTimer）→ performSearch → displayStickers
 排序 → 工具栏 sortKeyCombo / sortOrderButton → ConfigManager::setSortKey/setSortOrder（值变化才发 sortPreferenceChanged）→ 所有 MainWindow onSortPreferenceChanged → syncSortControls + refreshStickerView → displayStickers(applySort=true) → 工具栏处理器 saveSettings()（立即落盘）
 双击（左键）→ onStickerDoubleClicked → 复制 + RecentUsageStore::recordUse → 隐藏窗口（keepOpenAfterCopy=true 时不隐藏；hideEvent 里顺带关预览）
@@ -28,9 +28,9 @@ m_config + LibraryConfig → 构造 → loadLibrary()（StickerLibrary 扫描）
 右键 → onStickerRightClicked → setHighlightedPath + 开/关 ImagePreviewDialog(filePath, animatePreview, siblings)
 中键 → onStickerMiddleClicked → closePreview() + setHighlightedPath + `explorer.exe /select,<native路径>`（受 SuzuEmojy 启发；关预览**必须**在高亮之前）
 预览切换 → currentFileChanged → onPreviewFileChanged → setHighlightedPath + 滚动到目标 cell
-窗口 hide → closePreview()（隐即关闭，不恢复）+ 全 cell setInViewport(false)（卸 GIF）+ ThumbnailCache::clear() → logMemoryState("hidden-released") → 1/5/15/60s `decay+Xs` 采样行
+窗口 hide / 最小化 → closePreview()（隐即关闭，不恢复）+ 全 cell setInViewport(false)（`stopAnimation` 取消解码并清帧队列）+ ThumbnailCache::clear() → logMemoryState("hidden-released") → 1/5/15/60s `decay+Xs` 采样行
 关闭预览 → onPreviewClosed → m_highlightManager.clearHighlight()
-窗口 show → 若 `m_sortDirty` 先 `refreshStickerView()` → updateCellVisibility()（恢复视口动画）→ logMemoryState("shown")
+窗口 show / 最小化恢复 → 若 `m_sortDirty` 先 `refreshStickerView()` → updateCellVisibility()（恢复视口动画）→ logMemoryState("shown")
 ```
 
 ## 依赖关系
@@ -51,10 +51,12 @@ m_config + LibraryConfig → 构造 → loadLibrary()（StickerLibrary 扫描）
 - **复制后保持窗口打开**（`keepOpenAfterCopy`）：`EffectiveSettings.keepOpenAfterCopy` 在 `onStickerDoubleClicked` 里门控 `hide()`；默认 `false` = 原行为（复制后隐藏）。为 `true` 时首次创建 Recent 走 `populateCategories(false)`，不打断当前类目/搜索
 - 语言切换时 `changeEvent` 除 Recent 显示名/类目搜索外还调 `syncSortControls()`，刷新升降箭头 tooltip 与 Recent 禁用提示
 - 可见性由 showWindow()/hide() 控制；closeEvent 与 resizeEvent 回写窗口几何
-- **隐藏即释放**（`hideEvent`，2026-10-25 量化后落地）：
-  - 对全部 cell `setInViewport(false)`（复用 scroll-out 路径卸 QMovie）+ `m_thumbnailCache->clear()`，**不** `clearStickerCells()` —— cell 保留 `m_currentPixmap`，重开零闪烁（量化数据：GIF 类目显示 105.7MB → 隐藏 35.2MB，重开 +6s 恢复且 `cellPixKB` 不变）
-  - 大头是 GIF `QMovie`（整文件 QBuffer + 解码帧），缩略图缓存次之（≤10MB）；`showEvent` 里 `updateCellVisibility()` 恢复视口动画
-  - `logMemoryState()` 在 hide/show 输出 `[mem]` 行（cells/cellPixKB/movies/catBtn/cache + `mCreated/mDestroyed` QMovie 计数 + `privMB/wsMB`），Info 级别；hide 释放后另有 1/5/15/60s `decay+Xs` 采样行（判回落 vs 钉死）；`processMemoryUsage()` 助手用 `GetProcessMemoryInfo`（需 `<windows.h>` 在 `<psapi.h>` 之前）
+- **后台/最小化零动画**（2026-12-20，异步播放器落地后）：
+  - `isBackgrounded()` = 不可见或最小化：`updateVisibleCells()` / `updateCellVisibility()` 在后台时不创建 cell、不启动 GIF；从未显示过的窗口不加载缩略图/动画
+  - 最小化（`changeEvent` `WindowStateChange`）走 `suspendView()` 卸动画（走 `hideEvent` 之外的路径）
+  - `hideEvent`：对全部 cell `setInViewport(false)`（`AnimationManager::stopAnimation` 取消 worker 解码并清空帧队列）+ `m_thumbnailCache->clear()`，**不** `clearStickerCells()` —— cell 保留 `m_currentPixmap`，重开零闪烁；`showEvent` 调 `updateCellVisibility()` 恢复
+  - 量化：70-GIF 重库隐藏后 5s CPU 0ms、播放器 `mCreated=63 == mDestroyed=63`、private 152MB → `decay+1s` 23MB；自绘后 102-GIF 库 10s CPU 16.8s、GUI ping 平均 2.3ms
+  - `logMemoryState()` 在 hide/show 输出 `[mem]` 行（cells/cellPixKB/movies/catBtn/cache + `mCreated/mDestroyed` 全局播放器计数 + `privMB/wsMB`），Info 级别；hide 释放后另有 1/5/15/60s `decay+Xs` 采样行（判回落 vs 钉死）；`processMemoryUsage()` 助手用 `GetProcessMemoryInfo`（需 `<windows.h>` 在 `<psapi.h>` 之前）
 - Recent 伪分类：空隐藏、首用现场创建、右键清空（见 core-recent）
 - 窗口标题 `"Stickers Manager - <dirName>"` 由 `MainWindow::windowTitleText()` + `bindWindowTitle` 绑定（`mainwindow.cpp:154`），产品名前缀不翻译
 - **高亮管理**：HighlightManager 路径驱动，单一状态源 `m_highlightedPath`
@@ -72,6 +74,7 @@ m_config + LibraryConfig → 构造 → loadLibrary()（StickerLibrary 扫描）
 
 ## 变更记录索引
 
+- 2026-12-20：异步 GIF 动画接入（`AnimationManager` 播放器启停）；`isBackgrounded()` / 最小化 `suspendView()` 零动画守卫；隐藏释放播放器帧队列 + 缩略图缓存；`StickerCell` 自绘单 widget
 - 2026-12-08：工具栏压缩搜索框 + 排序键/升降控件（settings.json 全局偏好、点击立即落盘、多窗口同步、Recent 禁用）；`displayStickers(applySort)` / `populateCategories(activateDefaultView)`；复制后保持窗口打开（`keepOpenAfterCopy`）
 - 2026-12-05：多语言支持：标题/Recent 显示名/搜索/右键菜单接入 i18n 绑定，Recent 显示名在 LanguageChange 时刷新
 - 2026-10-26：新增中键 `middleClicked` → `onStickerMiddleClicked`（关预览 → 高亮 → `explorer /select`）；双击限左键复制；预览残留修复：`hideEvent` 里 `closePreview()`（隐即关闭）；预览跟随点击（`onStickerClicked` → `setCurrentFile`）

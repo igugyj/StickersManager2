@@ -1,3 +1,21 @@
+# Changelog — v2.11.1 → v2.12.0 (2026.12.20)
+
+### Changed
+
+- **Smooth browsing in GIF-heavy libraries** — animated stickers are now decoded and resized in the background instead of on the UI thread, so a window full of GIFs stays responsive when maximized or scrolled
+- Sticker cells are painted as a single widget with pre-rendered name, size and file-type badges, so each animation frame only updates the picture
+- Hidden, minimized and never-shown windows no longer animate GIFs, bringing background CPU usage back to near zero
+
+### Fixes
+
+- Hiding or minimizing a window now stops every GIF animation immediately and releases its queued frames and thumbnail cache, instead of leaving background work and memory behind
+
+### Under the hood
+
+- New `AnimationManager` (`src/core/animationmanager.*`): shared worker pool decodes and scales GIF frames off the GUI thread; one GUI timer delivers frames with per-player backpressure and a 48 MB global frame budget; single-frame GIFs stop after the first frame
+- `StickerCell` migrated from per-cell `QMovie` and child `QLabel`s to the async player and a single self-painted widget with cached overlay pixmaps (`ImagePreviewDialog` keeps its `QMovie` preview)
+- Added tests for async frame delivery, cancellation, single-frame GIFs and visibility/minimize release; `tst_ui` now deploys Qt `imageformats` plugins; `ctest` 9/9 passing
+
 # Changelog — v2.11.0 → v2.11.1 (2026.12.08)
 
 ### Fixes

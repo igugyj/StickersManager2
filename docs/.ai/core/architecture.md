@@ -28,7 +28,7 @@
 
 ### UI 层（src/ui/）
 - `MainWindow`：分类面板（CategoryButton）+ 贴纸网格（StickerCell），滚动虚拟化（updateVisibleCells）
-- `StickerCell`：名称/大小/类型标签绝对定位覆盖；`CategoryButton`：名称/计数 + 可选时钟
+- `StickerCell`：单 widget `WA_OpaquePaintEvent` 自绘背景/高亮/图像 + DPR 预渲染角标（名称/大小/类型，缓存 pixmap，无子 QLabel/布局）；`CategoryButton`：名称/计数 + 可选时钟（自绘角标）
 - `SettingsDialog`：4 标签页，QPointer 单例 + WA_DeleteOnClose
 - `TrayIcon`：托盘菜单、showSubMenu、notifyTray
 
@@ -36,7 +36,7 @@
 - stb_image 主、QImageReader 兜底
 - AsyncThumbnailLoader：QtConcurrent + QThreadPool
 - ThumbnailCache：LRU QCache（默认 200）
-- GIF：QMovie + QBuffer + CacheNone，buffer 以 movie 为 parent（outlive）；setInViewport 滚入/滚出
+- GIF：`AnimationManager`（单例）专用 `QThreadPool` worker 异步解码/缩放（`QImageReader` 批量，`Format_ARGB32_Premultiplied`）+ GUI 共享 16ms 帧泵；48MB 全局帧预算背压（highWater 2..12 / lowWater/2）；`setInViewport` 滚入 `startAnimation` / 滚出 `stopAnimation`（取消并清帧队列）；隐藏/最小化/从未显示窗口零动画（`isBackgrounded()` / `suspendView()`）；`ImagePreviewDialog` 保留 `QMovie + QBuffer + CacheNone`（buffer 以 movie 为 parent）
 
 ### 输入层（src/core/globalinputlistener.cpp、convertcodetostring.cpp）
 - Win32 `WH_KEYBOARD_LL` 钩子；键码↔字符串映射
@@ -61,7 +61,7 @@ config.json/settings.json → ConfigManager（mergeDefaults）→ MainWindow（r
 库目录 → StickerLibrary::scanLibrary（forEachStickerFile + isPreviewFile）→ populateCategories
 双击贴纸 → RecentUsageStore::add + 剪贴板复制 → refreshRecentButton（空则建 Recent）
 缩略图：文件 → AsyncThumbnailLoader（QtConcurrent）→ ThumbnailCache（LRU）→ onThumbnailLoaded → StickerCell
-GIF：滚入 loadAnimation（QMovie+QBuffer）→ 滚出 unloadAnimation
+GIF：滚入 → AnimationManager::startAnimation → worker 解码/缩放入队 → GUI 16ms 泵 onFrame → StickerCell；滚出/隐藏/最小化 → stopAnimation（取消 + 清队列）
 热键：GlobalInputListener → keyReleased → keyCodeToKeyString+modifiersToString → compareShortcutKeys → show/hide
 托盘双点 → getDoubleClickTarget() → settings / first-library / 库 id / 旧版 dirName
 语言：settings.json language → LanguageManager::apply → 翻译器装载 → QEvent::LanguageChange → i18n.h 绑定重译
@@ -81,8 +81,8 @@ GIF：滚入 loadAnimation（QMovie+QBuffer）→ 滚出 unloadAnimation
 
 ## 性能优化
 
-- 滚动虚拟化：updateVisibleCells 只布局视口内单元格；离屏 GIF 卸载
-- 异步缩略图：QtConcurrent + QThreadPool
+- 滚动虚拟化：updateVisibleCells 只布局视口内单元格；离屏 GIF 卸载；后台/最小化/从未显示窗口零动画
+- 异步缩略图：QtConcurrent + QThreadPool；GIF 解码/缩放走 `AnimationManager` worker 线程，GUI 仅 16ms 帧泵 + 预渲染角标 blit
 - LRU：QCache thumbnailCacheSize
 - 搜索防抖：QTimer searchDelayMs
 - 热路径读 m_eff 缓存，避免每格 QJsonObject 查找
@@ -102,5 +102,5 @@ GIF：滚入 loadAnimation（QMovie+QBuffer）→ 滚出 unloadAnimation
 ## 架构演进
 
 - 初始：单窗口单库 → 多窗口每库一窗（createWindows）
-- 当前：override 体系、Recent、GIF 生命周期、EffectiveSettings 热路径缓存、运行时中英切换（英文兜底）
+- 当前：override 体系、Recent、GIF 生命周期（2026-12-20 异步 `AnimationManager` worker 解码 + GUI 帧泵 + 自绘 `StickerCell`）、EffectiveSettings 热路径缓存、运行时中英切换（英文兜底）
 - 规划：TODO（无实测规划文档）
