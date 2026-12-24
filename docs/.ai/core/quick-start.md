@@ -30,7 +30,7 @@ cmake .. -DQT_PATH=D:/Qt/6.10.1/mingw_64
 | `lupdate src -ts languages/zh_CN.ts -locations none` | 扫描源码更新翻译目录（之后补翻译） |
 | `cmake .. -DCONSOLE=ON` | 切控制台模式（WIN32_EXECUTABLE FALSE + LOG_TO_CONSOLE） |
 | `cmake ..`（改源码清单后） | 重新配置以纳入新 globbed 文件 |
-| `scripts/clean_release.py` | 清 release/ 构建残留（本地手工打包用） |
+| `scripts/clean_release.py` | 清 release/ 构建残留（本地手工打包 + CI 共用；`--dir` 指定目录，`--dry-run` 预览） |
 | `iscc /DMyAppVersion=2.12.0 pkg.iss` | 本地打安装包（版本以 CHANGELOG 顶部为单源，`check_version.ps1` 校验一致性） |
 
 ## 开发流程

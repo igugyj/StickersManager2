@@ -52,6 +52,10 @@ jobs:
           # tests/tests_tmp/Testing 是测试基建产物，不进安装包/7z
           $keep = @('CMakeCache.txt', 'cmake_install.cmake', 'Makefile', 'CMakeFiles', 'Release', 'tests', 'tests_tmp', 'Testing')
           Get-ChildItem build -Force | Where-Object { $_.Name -notin $keep } | Move-Item -Destination build/Release
+      - name: Clean release payload
+        shell: pwsh
+        # 与本地共用同一套清理规则（去掉 *autogen / *tmp / .qt 等非运行残留）；失败/残留非零退出
+        run: python scripts/clean_release.py --dir build/Release
       - name: Upload build output
         uses: actions/upload-artifact@v4
         with:

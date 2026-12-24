@@ -94,5 +94,5 @@ StickersManager/
 ## 已知问题
 
 - MinGW Makefiles 单配置：exe 在 `build/` 顶层，非 `build/Release`（CI 有组装步骤）
-- 手工打包前 `scripts/clean_release.py` 清 release/ 残留（CI 不需要）
+- 打包前 `scripts/clean_release.py` 清 release/ 残留（本地手工跑；CI 在 Assemble 后用 `--dir build/Release` 调用同一脚本）
 - 日志 `log/log.log` 相对工作目录，启动截断

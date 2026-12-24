@@ -3,7 +3,7 @@ build/
 cmake-build-release/
 .idea
 StickersManager
-
+__pycache__
 release/
 release_notes.md
 *.exe

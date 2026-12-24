@@ -29,6 +29,7 @@ python scripts/clean_release.py
   - 配置传 `-DQT_PATH=${{ env.Qt6_DIR }}`（workflow 内映射）
   - Configure/Build 步骤 PATH 前置 `$env:QT_ROOT_DIR\bin` + mingw bin（windeployqt 需要 objdump）
   - "Assemble Release directory" 步骤：滤掉 CMakeCache/cmake_install/Makefile/CMakeFiles，其余移入 `build/Release/`（上传路径保持 build/Release）；`language/` 与 `translations/` 随目录整体带走，pkg.iss 的 `release\*` 递归打包
+  - "Clean release payload" 步骤：紧接组装调用 `python scripts/clean_release.py --dir build/Release`，与本地共用同一套规则（清 `*autogen` / `*tmp` / `.qt` / `CTestTestfile.cmake` 等残留；删除失败或清理后仍有命中项即非零退出，阻断上传/打包）
   - 7z portable + Inno 安装包 + release notes
 - 版本单源：`CHANGELOG.md` 顶部 `# Changelog — vA → vB`；`scripts/check_version.ps1` 校验 `src/appinfo.h` 与 `pkg.iss` 与之一致（不一致即 throw）并输出 `version=`/`tag=`；CI "Check & parse version" 步骤与 `make_release_notes.ps1` 都调用它；`scripts/make_release_notes.ps1` 据 CHANGELOG 生成 release_notes.md
 - 安装包：CI 用 `choco install innosetup`，ISCC.exe 动态定位（PATH → Program Files (x86)/Inno Setup 6 → Program Files/Inno Setup 6 → Program Files/Inno Setup 7）
